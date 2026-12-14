@@ -1,0 +1,130 @@
+// ================================================================
+//  main.js — 시작과 메인 루프
+//
+//  C 게임의 main() { init(); while (running) { update(); draw(); } } 와 같은 구조다.
+//  브라우저에서는 while 대신 requestAnimationFrame 이 화면 갱신마다 frame() 을 불러 준다.
+// ================================================================
+
+const STEP = 1 / 60;          // 전투 계산 간격 (초)
+const BASE_LOGICAL_H = 176;   // 전장 도트 해상도의 기준 세로 크기
+
+let ctx = null;
+let lastTime = 0;
+let simAcc = 0;
+let hudTimer = 0, tabTimer = 0, saveTimer = 0;
+let gameTime = 0;
+
+// 창 크기가 바뀌면 도트 해상도와 확대 배율을 다시 계산한다
+function resizeView() {
+    const field = EL["field"];
+    const dpr = window.devicePixelRatio || 1;
+    let pw = Math.max(1, Math.floor(field.clientWidth * dpr));
+    let ph = Math.max(1, Math.floor(field.clientHeight * dpr));
+    let scale = Math.max(1, Math.floor(ph / BASE_LOGICAL_H));
+    let lw = Math.floor(pw / scale), lh = Math.floor(ph / scale);
+    if (lw == VIEW.w && lh == VIEW.h && scale == VIEW.scale) return;
+
+    let oldGround = VIEW.ground;
+    VIEW.w = lw; VIEW.h = lh; VIEW.scale = scale;
+    VIEW.ground = lh - 20;
+    // 이미 있는 적과 이펙트도 새 땅 높이에 맞춰 옮긴다
+    let dy = VIEW.ground - oldGround;
+    if (B && dy != 0) {
+        for (let i = 0; i < B.enemies.length; i++) B.enemies[i].y += dy;
+        for (let i = 0; i < B.projectiles.length; i++) { B.projectiles[i].y += dy; if (B.projectiles[i].ty != undefined) B.projectiles[i].ty += dy; }
+        for (let i = 0; i < B.particles.length; i++) B.particles[i].y += dy;
+        B.lines = []; B.texts = [];
+    }
+    const cv = EL["cv"];
+    cv.width = lw; cv.height = lh;
+    cv.style.width = (lw * scale / dpr) + "px";
+    cv.style.height = (lh * scale / dpr) + "px";
+    ctx = cv.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    buildBackground();
+    fortCacheKey = "";
+}
+
+// 생산 시설: 실제 시간 기준으로 돈다 (배속과 무관)
+function produce(realDt) {
+    S.ether += engineEtherRate(S.fac.engine) * realDt;
+    S.steel += factorySteelRate(S.fac.factory) * realDt;
+}
+
+// 꺼둔 동안의 보상
+function applyOffline(sec) {
+    sec = Math.min(sec, OFFLINE_MAX_SEC);
+    if (sec < 60) return;
+    let gains = {
+        ether: engineEtherRate(S.fac.engine) * sec * 0.5,
+        steel: factorySteelRate(S.fac.factory) * sec,
+        gold: (S.lastWaveGoldPerSec || 0) * sec * OFFLINE_GOLD_EFFICIENCY
+    };
+    S.ether += gains.ether; S.steel += gains.steel; S.gold += gains.gold;
+    storeSaveData(S);
+    showOfflinePopup(sec, gains);
+}
+
+function frame(now) {
+    let realDt = Math.min(0.25, (now - lastTime) / 1000);
+    lastTime = now;
+    if (realDt < 0) realDt = 0;
+
+    S.stats.playSec += realDt;
+    produce(realDt);
+    updateStory(realDt);
+
+    if (!B.paused) {
+        simAcc += realDt * S.settings.speed;
+        let steps = 0;
+        while (simAcc >= STEP && steps < 12) {
+            updateBattle(STEP);
+            gameTime += STEP;
+            simAcc -= STEP;
+            steps++;
+        }
+        if (steps >= 12) simAcc = 0;
+    }
+
+    drawScene(ctx, gameTime);
+
+    hudTimer += realDt; tabTimer += realDt; saveTimer += realDt;
+    if (hudTimer > 0.1) { hudTimer = 0; updateHUD(); }
+    if (tabTimer > 0.4) { tabTimer = 0; refreshTab(false); }
+    if (saveTimer > 10) { saveTimer = 0; storeSaveData(S); }
+
+    requestAnimationFrame(frame);
+}
+
+function main() {
+    S = loadSaveData();
+    let awaySec = (Date.now() - (S.lastSeen || Date.now())) / 1000;
+    buildSprites();
+    initUI();
+    checkHeroJoins(true);
+    initBattle();
+    resizeView();
+
+    window.addEventListener("resize", resizeView);
+    if (window.ResizeObserver) new ResizeObserver(resizeView).observe(EL["field"]);
+
+    // 앱이 가려지면 저장, 다시 보이면 꺼둔 시간만큼 보상
+    document.addEventListener("visibilitychange", function () {
+        if (document.hidden) storeSaveData(S);
+        else {
+            let away = (Date.now() - S.lastSeen) / 1000;
+            if (away >= 60) applyOffline(away);
+            lastTime = performance.now();
+        }
+    });
+    window.addEventListener("pagehide", function () { storeSaveData(S); });
+
+    if (!S.story["before_1"]) queueStory("before_1");
+    else if (awaySec >= 60) applyOffline(awaySec);
+
+    updateHUD();
+    lastTime = performance.now();
+    requestAnimationFrame(frame);
+}
+
+window.addEventListener("load", main);

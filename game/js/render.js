@@ -1,0 +1,646 @@
+// ================================================================
+//  render.js — 전장 그리기
+//
+//  전장은 낮은 해상도(세로 약 180도트)의 캔버스에 그리고,
+//  화면에는 정수배로 확대해서 보여준다. 그래서 도트가 또렷하다.
+// ================================================================
+
+// 요새 치수 (도트 단위)
+const FORT_X = 4;          // 요새 왼쪽 끝
+const FOUND_H = 14;        // 기초부 높이
+const FLOOR_H = 30;        // 층 높이
+const FLOOR_W = 52;        // 층 너비
+const MOUNT_W = 9;         // 포대 거치대 너비
+const FORT_RIGHT = FORT_X + 4 + FLOOR_W + MOUNT_W;   // 요새 오른쪽 끝 (마물이 멈추는 곳 근처)
+
+let VIEW = { w: 320, h: 180, ground: 158, scale: 3 };
+let bgCanvas = null;       // 배경 (크기가 바뀔 때만 다시 그림)
+let portalCanvas = null;
+let fortCanvas = null;     // 요새 (층 수가 바뀔 때만 다시 그림)
+let fortCacheKey = "";
+
+function floorTop(i)  { return VIEW.ground - FOUND_H - FLOOR_H * (i + 1); }
+function mountPos(floor, slot) {
+    return { x: FORT_X + 4 + FLOOR_W, y: floorTop(floor) + (slot == 0 ? 5 : 18) };
+}
+function turretPivot(floor, slot) {
+    let m = mountPos(floor, slot);
+    return { x: m.x + 4, y: m.y + 3 };
+}
+function heroPos(floor) {
+    return { x: FORT_X + 4 + 20, y: floorTop(floor) + FLOOR_H - 3 };   // 발 위치
+}
+function portalCenter() { return { x: FORT_X + 30, y: VIEW.ground - 82 }; }
+
+// ---------- 색 보간과 디더링 ----------
+const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+
+function lerpColor(a, b, t) {
+    let A = hexToRgb(a), B = hexToRgb(b);
+    return [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t];
+}
+
+function skyColorAt(t) {
+    const stops = [[0, "#100b22"], [0.42, "#271a40"], [0.70, "#4d2a4e"], [0.88, "#8a4248"], [1.0, "#c96d45"]];
+    for (let i = 0; i < stops.length - 1; i++) {
+        if (t <= stops[i + 1][0]) {
+            let k = (t - stops[i][0]) / (stops[i + 1][0] - stops[i][0]);
+            return lerpColor(stops[i][1], stops[i + 1][1], k);
+        }
+    }
+    return hexToRgb(stops[stops.length - 1][1]);
+}
+
+// 고정 난수 (매번 같은 배경이 나오게)
+let seedState = 1;
+function srand(s) { seedState = s; }
+function srnd() { seedState = (seedState * 16807) % 2147483647; return (seedState - 1) / 2147483646; }
+
+// ---------- 배경 ----------
+function buildBackground() {
+    const w = VIEW.w, h = VIEW.h, g = VIEW.ground;
+    bgCanvas = document.createElement("canvas");
+    bgCanvas.width = w; bgCanvas.height = h;
+    const ctx = bgCanvas.getContext("2d");
+    let img = ctx.createImageData(w, h);
+    const LEVELS = 16;
+
+    function put(x, y, rgb) {
+        let i = (y * w + x) * 4;
+        img.data[i] = rgb[0]; img.data[i + 1] = rgb[1]; img.data[i + 2] = rgb[2]; img.data[i + 3] = 255;
+    }
+
+    // 하늘: 색을 16단계로 나누고 베이어 디더링으로 단계 사이를 섞는다
+    for (let y = 0; y < g; y++) {
+        let t = y / g;
+        let lv = t * (LEVELS - 1);
+        let lo = Math.floor(lv), frac = lv - lo;
+        let c0 = skyColorAt(lo / (LEVELS - 1)), c1 = skyColorAt(Math.min(LEVELS - 1, lo + 1) / (LEVELS - 1));
+        for (let x = 0; x < w; x++) {
+            let th = (BAYER4[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
+            put(x, y, frac > th ? c1 : c0);
+        }
+    }
+    // 별
+    srand(7);
+    for (let k = 0; k < w * 0.35; k++) {
+        let x = Math.floor(srnd() * w), y = Math.floor(srnd() * g * 0.5);
+        let c = srnd() < 0.2 ? [200, 240, 235] : [150, 140, 190];
+        put(x, y, c);
+    }
+    ctx.putImageData(img, 0, 0);
+
+    // 큰 달 (푸른빛)과 작은 달 (붉은빛)
+    let mx = Math.floor(w * 0.70), my = Math.floor(g * 0.24);
+    drawDitherCircle(ctx, mx, my, 15, "#2e2a4e");
+    fillCircle(ctx, mx, my, 11, "#cfe9e3");
+    fillCircle(ctx, mx + 3, my + 2, 9, "#b4d8d0");
+    fillCircle(ctx, mx - 4, my - 3, 2, "#a3c9c1");
+    fillCircle(ctx, mx + 4, my + 4, 3, "#9cc2ba");
+    fillCircle(ctx, mx - 1, my + 5, 1, "#a3c9c1");
+    let sx = Math.floor(w * 0.86), sy = Math.floor(g * 0.12);
+    fillCircle(ctx, sx, sy, 4, "#d9735a");
+    fillCircle(ctx, sx + 1, sy + 1, 3, "#b85a46");
+
+    // 먼 산 (두 겹)
+    for (let x = 0; x < w; x++) {
+        let h1 = g - 46 - 16 * Math.sin(x * 0.031 + 1.0) - 9 * Math.sin(x * 0.083 + 2) - 4 * Math.sin(x * 0.21);
+        ctx.fillStyle = "#2a1c38"; ctx.fillRect(x, Math.floor(h1), 1, g - Math.floor(h1));
+        ctx.fillStyle = "#3e2a4c"; ctx.fillRect(x, Math.floor(h1), 1, 1);
+    }
+    // 떠 있는 섬
+    drawFloatingIsland(ctx, Math.floor(w * 0.52), Math.floor(g * 0.42), 1);
+    if (w > 300) drawFloatingIsland(ctx, Math.floor(w * 0.88), Math.floor(g * 0.55), 0.6);
+    for (let x = 0; x < w; x++) {
+        let h2 = g - 22 - 9 * Math.sin(x * 0.047 + 3) - 6 * Math.sin(x * 0.12 + 1) - 3 * Math.sin(x * 0.31);
+        ctx.fillStyle = "#3a2340"; ctx.fillRect(x, Math.floor(h2), 1, g - Math.floor(h2));
+        ctx.fillStyle = "#5a3550"; ctx.fillRect(x, Math.floor(h2), 1, 1);
+    }
+    // 먼 숲 실루엣
+    srand(31);
+    for (let x = 0; x < w; x += 3) {
+        let th = 4 + Math.floor(srnd() * 6);
+        ctx.fillStyle = "#2b2236";
+        ctx.fillRect(x, g - th, 2, th);
+        ctx.fillRect(x - 1, g - th + 2, 4, th - 2);
+    }
+
+    // 땅
+    ctx.fillStyle = "#3c2c22"; ctx.fillRect(0, g, w, h - g);
+    ctx.fillStyle = "#4e6b3a"; ctx.fillRect(0, g, w, 2);
+    ctx.fillStyle = "#38522c"; ctx.fillRect(0, g + 2, w, 1);
+    srand(99);
+    for (let k = 0; k < w * 0.9; k++) {
+        let x = Math.floor(srnd() * w), y = g + 3 + Math.floor(srnd() * (h - g - 3));
+        ctx.fillStyle = srnd() < 0.5 ? "#4a382c" : "#2f2219";
+        ctx.fillRect(x, y, 1 + Math.floor(srnd() * 2), 1);
+    }
+    for (let k = 0; k < w * 0.08; k++) {
+        let x = Math.floor(srnd() * w), y = g + 5 + Math.floor(srnd() * (h - g - 7));
+        ctx.fillStyle = "#5c4a3c"; ctx.fillRect(x, y, 3, 2);
+        ctx.fillStyle = "#6e5b4a"; ctx.fillRect(x, y, 2, 1);
+    }
+    // 풀 무더기
+    for (let k = 0; k < w * 0.25; k++) {
+        let x = Math.floor(srnd() * w);
+        ctx.fillStyle = srnd() < 0.5 ? "#5e8446" : "#4e6b3a";
+        ctx.fillRect(x, g - 1, 1, 1);
+        if (srnd() < 0.4) ctx.fillRect(x + 1, g - 2, 1, 2);
+    }
+
+    buildPortal();
+}
+
+function fillCircle(ctx, cx, cy, r, color) {
+    ctx.fillStyle = color;
+    for (let y = -r; y <= r; y++) {
+        let span = Math.floor(Math.sqrt(r * r - y * y) + 0.5);
+        ctx.fillRect(cx - span, cy + y, span * 2 + 1, 1);
+    }
+}
+function drawDitherCircle(ctx, cx, cy, r, color) {
+    ctx.fillStyle = color;
+    for (let y = -r; y <= r; y++) {
+        for (let x = -r; x <= r; x++) {
+            if (x * x + y * y <= r * r && ((x + y) & 1) == 0) ctx.fillRect(cx + x, cy + y, 1, 1);
+        }
+    }
+}
+function drawFloatingIsland(ctx, cx, cy, s) {
+    let w = Math.floor(22 * s), hgt = Math.floor(10 * s);
+    for (let y = 0; y < hgt; y++) {
+        let half = Math.floor(w / 2 * (1 - y / hgt));
+        ctx.fillStyle = y < 2 ? "#4b5f3e" : (y < 4 ? "#4a3a46" : "#3a2c3a");
+        ctx.fillRect(cx - half, cy + y, half * 2, 1);
+    }
+    ctx.fillStyle = "#6a8a5a"; ctx.fillRect(cx - Math.floor(w / 2) + 1, cy, w - 2, 1);
+    ctx.fillStyle = "#7fb7c8";
+    ctx.fillRect(cx + Math.floor(w / 4), cy + 2, 1, hgt + 6);
+    ctx.fillStyle = "#4fd1c5"; ctx.fillRect(cx - 2, cy - 2, 2, 2);
+}
+
+// 포탈 고리 (돌 고리에 새긴 룬)
+function buildPortal() {
+    const rx = 30, ry = 46;
+    portalCanvas = document.createElement("canvas");
+    portalCanvas.width = rx * 2 + 9; portalCanvas.height = ry * 2 + 9;
+    const ctx = portalCanvas.getContext("2d");
+    const cx = rx + 4, cy = ry + 4;
+    for (let y = -ry - 4; y <= ry + 4; y++) {
+        for (let x = -rx - 4; x <= rx + 4; x++) {
+            let d = Math.sqrt((x * x) / ((rx + 3) * (rx + 3)) + (y * y) / ((ry + 3) * (ry + 3)));
+            let d2 = Math.sqrt((x * x) / ((rx - 1) * (rx - 1)) + (y * y) / ((ry - 1) * (ry - 1)));
+            if (d <= 1 && d2 >= 1) {
+                let lightSide = (x - y * 0.6) < 0;
+                ctx.fillStyle = lightSide ? "#6e6280" : "#4a3f5a";
+                ctx.fillRect(cx + x, cy + y, 1, 1);
+            }
+        }
+    }
+    // 고리 안쪽 어두운 공간
+    for (let y = -ry + 1; y <= ry - 1; y++) {
+        let span = Math.floor((rx - 1) * Math.sqrt(Math.max(0, 1 - (y * y) / ((ry - 1) * (ry - 1)))));
+        ctx.fillStyle = "#170d2a";
+        ctx.fillRect(cx - span, cy + y, span * 2, 1);
+    }
+    // 돌 이음매
+    for (let k = 0; k < 16; k++) {
+        let a = k / 16 * Math.PI * 2;
+        let x = Math.round(Math.cos(a) * (rx + 1)), y = Math.round(Math.sin(a) * (ry + 1));
+        ctx.fillStyle = "#2c2438"; ctx.fillRect(cx + x, cy + y, 1, 1);
+    }
+}
+
+// ---------- 요새 ----------
+function buildFortress(floors) {
+    const totalH = FOUND_H + floors * FLOOR_H + 22;
+    const W = FLOOR_W + 16;
+    fortCanvas = document.createElement("canvas");
+    fortCanvas.width = W; fortCanvas.height = totalH;
+    const ctx = fortCanvas.getContext("2d");
+    const base = totalH;                  // 맨 아래 y
+    function R(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }
+
+    // 기초부: 돌벽
+    let fy = base - FOUND_H;
+    R(0, fy, FLOOR_W + 8, FOUND_H, "#585064");
+    for (let row = 0; row < 4; row++) {
+        let y = fy + row * 4;
+        R(0, y, FLOOR_W + 8, 1, "#3d3646");
+        for (let x = (row % 2) * 4; x < FLOOR_W + 8; x += 8) R(x, y, 1, 4, "#3d3646");
+    }
+    R(0, fy, FLOOR_W + 8, 1, "#7a7088");
+    // 정문
+    R(8, fy + 3, 10, FOUND_H - 3, "#1c1420");
+    R(9, fy + 2, 8, 1, "#1c1420");
+    for (let x = 10; x < 18; x += 2) R(x, fy + 4, 1, FOUND_H - 4, "#4a4250");
+    // 에테르 코어 창 자리 (빛은 매 프레임 그림)
+    R(38, fy + 3, 9, 8, "#2a2234");
+    R(37, fy + 2, 11, 1, "#c9a227"); R(37, fy + 11, 11, 1, "#8d7019");
+
+    // 층
+    for (let i = 0; i < floors; i++) {
+        let top = base - FOUND_H - FLOOR_H * (i + 1);
+        let x0 = 4;
+        R(x0, top, FLOOR_W, FLOOR_H, "#4b4f5c");
+        // 철판 이음매와 리벳
+        for (let x = x0 + 7; x < x0 + FLOOR_W; x += 8) R(x, top + 3, 1, FLOOR_H - 5, "#3a3d48");
+        for (let x = x0 + 3; x < x0 + FLOOR_W; x += 8) {
+            R(x, top + 4, 1, 1, "#8b909d"); R(x, top + FLOOR_H - 4, 1, 1, "#8b909d");
+        }
+        R(x0, top, 2, FLOOR_H, "#5d6270");                         // 왼쪽 밝은 면
+        R(x0 + FLOOR_W - 2, top, 2, FLOOR_H, "#363944");            // 오른쪽 그늘
+        // 황동 띠
+        R(x0 - 1, top, FLOOR_W + 2, 2, "#c9a227"); R(x0 - 1, top + 2, FLOOR_W + 2, 1, "#8d7019");
+        R(x0 - 1, top + FLOOR_H - 2, FLOOR_W + 2, 1, "#8d7019");
+        // 영웅이 서는 발코니 창
+        R(x0 + 14, top + 5, 26, FLOOR_H - 7, "#211a24");
+        R(x0 + 15, top + 4, 24, 1, "#211a24");
+        R(x0 + 14, top + 5, 26, 2, "#2f2632");
+        R(x0 + 13, top + FLOOR_H - 3, 28, 1, "#c9a227");          // 난간
+        for (let x = x0 + 14; x < x0 + 41; x += 3) R(x, top + FLOOR_H - 5, 1, 2, "#8d7019");
+        // 작은 둥근 창
+        R(x0 + 5, top + 9, 4, 4, "#1d2a33");
+        R(x0 + 5, top + 9, 4, 1, "#c9a227");
+        // 오른쪽 포대 거치 소켓
+        R(x0 + FLOOR_W - 1, top + 4, 2, 9, "#2b2d35");
+        R(x0 + FLOOR_W - 1, top + 17, 2, 9, "#2b2d35");
+    }
+
+    // 구리 배관
+    let pipeTop = base - FOUND_H - FLOOR_H * floors - 4;
+    R(1, pipeTop, 2, base - pipeTop - 2, "#b87333");
+    R(1, pipeTop, 1, base - pipeTop - 2, "#d9935a");
+    for (let y = pipeTop + 8; y < base - 4; y += 12) R(0, y, 4, 2, "#8a5524");
+
+    // 지붕: 성가퀴, 굴뚝
+    let roof = base - FOUND_H - FLOOR_H * floors;
+    for (let x = 3; x < FLOOR_W + 6; x += 7) {
+        R(x, roof - 5, 5, 5, "#585064");
+        R(x, roof - 5, 5, 1, "#7a7088");
+        R(x + 4, roof - 5, 1, 5, "#3d3646");
+    }
+    R(10, roof - 16, 6, 11, "#3a3d48"); R(10, roof - 17, 6, 2, "#c9a227"); R(11, roof - 16, 1, 11, "#5d6270");
+    R(42, roof - 13, 5, 8, "#3a3d48"); R(42, roof - 14, 5, 2, "#c9a227"); R(43, roof - 13, 1, 8, "#5d6270");
+    // 깃대
+    R(29, roof - 21, 1, 16, "#8b909d");
+    R(29, roof - 22, 1, 1, "#c9a227");
+    fortCacheKey = "" + floors;
+}
+
+// ---------- 포대 그리기 ----------
+// (px,py) = 회전 중심, angle = 조준 각도 (라디안, 0 = 오른쪽)
+function drawTurret(ctx, type, px, py, angle, t, recoil, mountX, mountY) {
+    // 거치대
+    if (mountX != undefined) {
+        ctx.fillStyle = "#33363f"; ctx.fillRect(mountX, mountY, MOUNT_W, 7);
+        ctx.fillStyle = "#c9a227"; ctx.fillRect(mountX, mountY, MOUNT_W, 1);
+        ctx.fillStyle = "#8d7019"; ctx.fillRect(mountX, mountY + 6, MOUNT_W, 1);
+        ctx.fillStyle = "#8b909d"; ctx.fillRect(mountX + 1, mountY + 3, 1, 1); ctx.fillRect(mountX + 7, mountY + 3, 1, 1);
+    }
+    let ca = Math.cos(angle), sa = Math.sin(angle);
+    let r = recoil > 0 ? Math.ceil(recoil * 2) : 0;
+    function seg(len0, len1, color, thick) {
+        for (let d = len0; d <= len1; d++) {
+            let x = Math.round(px + ca * (d - r)), y = Math.round(py + sa * (d - r));
+            ctx.fillStyle = color;
+            ctx.fillRect(x - Math.floor(thick / 2), y - Math.floor(thick / 2), thick, thick);
+        }
+    }
+    if (type == "gatling") {
+        let nx = -sa, ny = ca;   // 총열 옆 방향
+        for (let k = -1; k <= 1; k++) {
+            for (let d = 2; d <= 9; d++) {
+                let x = Math.round(px + ca * (d - r) + nx * k), y = Math.round(py + sa * (d - r) + ny * k);
+                let spin = ((d + Math.floor(t * 30) + k) % 3 == 0);
+                ctx.fillStyle = spin ? "#d3dde6" : "#8b97a3";
+                ctx.fillRect(x, y, 1, 1);
+            }
+        }
+        ctx.fillStyle = "#c9a227"; ctx.fillRect(px - 2, py - 2, 4, 4);
+        ctx.fillStyle = (Math.floor(t * 4) % 2 == 0) ? "#4fd1c5" : "#2e9a8f"; ctx.fillRect(px - 1, py - 1, 2, 2);
+    } else if (type == "mortar") {
+        let a = -1.05;    // 박격포는 늘 높이 겨눈다
+        ca = Math.cos(a); sa = Math.sin(a);
+        seg(0, 6, "#5c4a32", 4);
+        seg(5, 6, "#8a6e44", 4);
+        ctx.fillStyle = "#6b5a3a"; ctx.fillRect(px - 3, py - 1, 7, 4);
+        ctx.fillStyle = "#c9a227"; ctx.fillRect(px - 3, py - 1, 7, 1);
+    } else if (type == "fieldgun") {
+        seg(0, 13, "#4a5560", 2);
+        seg(12, 13, "#2b3138", 3);
+        let ring1 = 4, ring2 = 9;
+        let glow = (Math.floor(t * 3) % 2 == 0) ? "#4fd1c5" : "#7fe6dc";
+        seg(ring1, ring1, glow, 3); seg(ring2, ring2, glow, 3);
+        ctx.fillStyle = "#5d6270"; ctx.fillRect(px - 3, py - 3, 6, 6);
+        ctx.fillStyle = "#c9a227"; ctx.fillRect(px - 3, py - 3, 6, 1);
+    } else if (type == "coil") {
+        ctx.fillStyle = "#8d7019"; ctx.fillRect(px - 3, py - 1, 7, 3);
+        ctx.fillStyle = "#c9a227"; ctx.fillRect(px - 2, py - 4, 5, 2); ctx.fillRect(px - 1, py - 7, 3, 2);
+        ctx.fillStyle = "#b87333"; ctx.fillRect(px - 2, py - 2, 5, 1); ctx.fillRect(px - 1, py - 5, 3, 1);
+        let pulse = 0.5 + 0.5 * Math.sin(t * 6);
+        ctx.fillStyle = pulse > 0.5 ? "#c8faf4" : "#4fd1c5";
+        ctx.fillRect(px - 1, py - 10, 3, 3);
+        ctx.fillStyle = "#4fd1c5";
+        if (pulse > 0.7) { ctx.fillRect(px - 2, py - 9, 1, 1); ctx.fillRect(px + 2, py - 10, 1, 1); }
+    }
+}
+
+// UI용 포대 아이콘 (작은 캔버스에 그려서 이미지로)
+function turretIconUrl(type) {
+    let cv = document.createElement("canvas");
+    cv.width = 16; cv.height = 14;
+    let ctx = cv.getContext("2d");
+    drawTurret(ctx, type, 4, 8, -0.35, 0.1, 0, 0, 5);
+    return cv.toDataURL();
+}
+
+// ---------- 장면 전체 그리기 ----------
+function drawScene(ctx, t) {
+    const w = VIEW.w, h = VIEW.h, g = VIEW.ground;
+    let shx = 0, shy = 0;
+    if (B.shake > 0.05 && S.settings.shake) {
+        shx = Math.round(rand(-1, 1) * B.shake); shy = Math.round(rand(-1, 1) * B.shake);
+    }
+    ctx.save();
+    ctx.translate(shx, shy);
+
+    ctx.drawImage(bgCanvas, 0, 0);
+    drawClouds(ctx, t);
+    drawTwinkles(ctx, t);
+    drawPortal(ctx, t);
+
+    // 요새
+    if (fortCacheKey != "" + S.floors) buildFortress(S.floors);
+    let fx = FORT_X, fyTop = g - fortCanvas.height;
+    ctx.drawImage(fortCanvas, fx, fyTop);
+    drawFortressLive(ctx, t);
+
+    // 영웅
+    for (let i = 0; i < HERO_ORDER.length; i++) {
+        let id = HERO_ORDER[i];
+        let hs = S.heroes[id];
+        if (!hs.joined || hs.floor < 0 || hs.floor >= S.floors) continue;
+        let p = heroPos(hs.floor);
+        let atk = B.heroAtkAnim[id] > 0;
+        let fr = SPR.hero[id][atk ? 1 : 0];
+        let bob = (Math.floor(t * 2 + i) % 2 == 0) ? 0 : 1;
+        ctx.drawImage(fr.img, p.x, p.y - fr.h + bob);
+    }
+
+    // 포대
+    for (let f = 0; f < S.floors; f++) {
+        for (let s = 0; s < SLOTS_PER_FLOOR; s++) {
+            let type = S.slots[f][s];
+            let m = mountPos(f, s);
+            if (!type) {
+                ctx.fillStyle = "#2b2d35"; ctx.fillRect(m.x, m.y + 1, 3, 5);
+                continue;
+            }
+            let p = turretPivot(f, s);
+            let st = B.turretState[f][s];
+            drawTurret(ctx, type, p.x, p.y, st.angle, t + f + s, st.recoil, m.x, m.y);
+        }
+    }
+
+    // 마물 (뒤에 있는 것부터)
+    let list = B.enemies.slice();
+    list.sort(function (a, b) { return a.y - b.y; });
+    for (let i = 0; i < list.length; i++) drawEnemy(ctx, list[i], t);
+
+    drawProjectiles(ctx, t);
+    drawLines(ctx);
+    drawParticles(ctx);
+    drawTexts(ctx);
+
+    ctx.restore();
+
+    // 과압 연사 중: 화면 가장자리 증기
+    if (B.overdriveT > 0) {
+        ctx.fillStyle = "#e8e2d4";
+        for (let k = 0; k < 14; k++) {
+            let y = Math.floor((k * 37 + t * 40) % h);
+            ctx.fillRect(0, y, 1 + (k % 2), 1);
+            ctx.fillRect(w - 2, (y + 50) % h, 1 + (k % 2), 1);
+        }
+    }
+}
+
+let clouds = null;
+function drawClouds(ctx, t) {
+    if (!clouds) {
+        clouds = [];
+        srand(5);
+        for (let k = 0; k < 4; k++) clouds.push({ x: srnd() * 400, y: 18 + srnd() * 50, w: 18 + Math.floor(srnd() * 22), sp: 1.5 + srnd() * 2 });
+    }
+    for (let k = 0; k < clouds.length; k++) {
+        let c = clouds[k];
+        let x = Math.floor(((c.x + t * c.sp) % (VIEW.w + 60)) - 40);
+        let y = Math.floor(c.y);
+        ctx.fillStyle = "#5a3556";
+        ctx.fillRect(x, y + 2, c.w, 3);
+        ctx.fillRect(x + 4, y, c.w - 10, 2);
+        ctx.fillStyle = "#74415e";
+        ctx.fillRect(x + 5, y, c.w - 14, 1);
+        ctx.fillRect(x + 2, y + 2, c.w - 6, 1);
+    }
+}
+
+function drawTwinkles(ctx, t) {
+    srand(11);
+    for (let k = 0; k < 10; k++) {
+        let x = Math.floor(srnd() * VIEW.w), y = Math.floor(srnd() * VIEW.ground * 0.45);
+        let ph = srnd() * 6;
+        if (Math.sin(t * 2 + ph) > 0.6) {
+            ctx.fillStyle = "#e0fffb";
+            ctx.fillRect(x, y, 1, 1);
+            ctx.fillStyle = "#8fbfc0";
+            ctx.fillRect(x - 1, y, 1, 1); ctx.fillRect(x + 1, y, 1, 1); ctx.fillRect(x, y - 1, 1, 1); ctx.fillRect(x, y + 1, 1, 1);
+        }
+    }
+}
+
+function drawPortal(ctx, t) {
+    let c = portalCenter();
+    const rx = 30, ry = 46;
+    ctx.drawImage(portalCanvas, c.x - rx - 4, c.y - ry - 4);
+    // 소용돌이
+    for (let k = 0; k < 90; k++) {
+        let r = (k / 90);
+        let a = k * 0.55 + t * (1.6 - r) * 1.6;
+        let x = Math.round(c.x + Math.cos(a) * (rx - 3) * r);
+        let y = Math.round(c.y + Math.sin(a) * (ry - 3) * r);
+        let col = (k % 3 == 0) ? "#4fd1c5" : ((k % 3 == 1) ? "#7a4fd1" : "#2c1c4c");
+        if (k % 11 == 0) col = "#e0fffb";
+        ctx.fillStyle = col;
+        ctx.fillRect(x, y, 1, 1);
+    }
+    // 고리 룬
+    for (let k = 0; k < 12; k++) {
+        let a = k / 12 * Math.PI * 2 + 0.13;
+        let on = Math.sin(t * 2 + k) > 0;
+        ctx.fillStyle = on ? "#7fe6dc" : "#2e9a8f";
+        ctx.fillRect(Math.round(c.x + Math.cos(a) * (rx + 1)), Math.round(c.y + Math.sin(a) * (ry + 1)), 1, 2);
+    }
+}
+
+function drawFortressLive(ctx, t) {
+    const g = VIEW.ground;
+    // 에테르 코어 빛
+    let pulse = 0.5 + 0.5 * Math.sin(t * 3);
+    let cx = FORT_X + 38, cy = g - FOUND_H + 3;
+    ctx.fillStyle = "#1f6d66"; ctx.fillRect(cx, cy, 9, 8);
+    ctx.fillStyle = pulse > 0.5 ? "#7fe6dc" : "#4fd1c5"; ctx.fillRect(cx + 2, cy + 2, 5, 4);
+    ctx.fillStyle = "#e0fffb"; ctx.fillRect(cx + 3, cy + 3, 2, 1);
+    // 층마다 둥근 창 빛
+    for (let i = 0; i < S.floors; i++) {
+        let top = floorTop(i);
+        ctx.fillStyle = (Math.sin(t * 2 + i) > 0) ? "#4fd1c5" : "#2e9a8f";
+        ctx.fillRect(FORT_X + 4 + 6, top + 10, 2, 2);
+    }
+    // 깃발
+    let roof = floorTop(S.floors - 1);
+    let fx = FORT_X + 30, fy = roof - 21;
+    for (let k = 0; k < 10; k++) {
+        let wave = Math.round(Math.sin(t * 5 - k * 0.6) * 1);
+        ctx.fillStyle = (k < 2) ? "#c9a227" : "#2a7f78";
+        ctx.fillRect(fx + k, fy + wave, 1, 6);
+        ctx.fillStyle = "#4fd1c5";
+        if (k > 3 && k < 7) ctx.fillRect(fx + k, fy + 2 + wave, 1, 2);
+    }
+    // 피해 표시: 체력이 낮으면 금이 간다
+    let ratio = B.fortHp / B.fortMax;
+    if (ratio < 0.5) {
+        ctx.fillStyle = "#1c1420";
+        for (let i = 0; i < S.floors; i++) {
+            let top = floorTop(i);
+            ctx.fillRect(FORT_X + 30, top + 2, 1, 4); ctx.fillRect(FORT_X + 31, top + 5, 1, 3); ctx.fillRect(FORT_X + 30, top + 8, 1, 2);
+            if (ratio < 0.25) { ctx.fillRect(FORT_X + 48, top + 12, 1, 5); ctx.fillRect(FORT_X + 49, top + 16, 1, 3); }
+        }
+    }
+}
+
+function drawEnemy(ctx, e, t) {
+    let frames = SPR.enemy[e.type];
+    let fi = Math.floor(e.anim) % 2;
+    let fr = frames[fi];
+    let x = Math.round(e.x), y = Math.round(e.y - fr.h);
+    if (e.def.air) y += Math.round(Math.sin(t * 3 + e.id) * 1.5);
+    // 그림자
+    if (e.def.air) {
+        ctx.fillStyle = "#2a1e1a";
+        ctx.fillRect(x + 4, VIEW.ground, fr.w - 8, 1);
+    }
+    ctx.drawImage(e.flash > 0 ? fr.flash : fr.img, x, y);
+    // 둔화 표시
+    if (e.slowT > 0) {
+        ctx.fillStyle = "#7bd389";
+        ctx.fillRect(x + 2, y - 1, 1, 1); ctx.fillRect(x + fr.w - 3, y + 1, 1, 1);
+    }
+    // 체력바
+    if (e.hp < e.maxHp && !e.def.boss) {
+        let bw = Math.max(8, Math.floor(fr.w * 0.7));
+        let bx = x + Math.floor((fr.w - bw) / 2), by = y - 3;
+        ctx.fillStyle = "#120c08"; ctx.fillRect(bx - 1, by - 1, bw + 2, 3);
+        ctx.fillStyle = "#5a1c1c"; ctx.fillRect(bx, by, bw, 1);
+        ctx.fillStyle = "#e0553a"; ctx.fillRect(bx, by, Math.max(1, Math.round(bw * e.hp / e.maxHp)), 1);
+    }
+    // 부대 표시 ×N
+    if (e.squad > 1) {
+        drawPixelText(ctx, "x" + shortNum(e.squad), x + fr.w / 2, y - 9, "#ffd23a");
+    }
+}
+
+function drawProjectiles(ctx, t) {
+    for (let i = 0; i < B.projectiles.length; i++) {
+        let p = B.projectiles[i];
+        let x = Math.round(p.x), y = Math.round(p.y);
+        if (p.kind == "mortar") {
+            ctx.fillStyle = "#2a2420"; ctx.fillRect(x - 1, y - 1, 3, 3);
+            ctx.fillStyle = "#ffb347"; ctx.fillRect(x, y - 2, 1, 1);
+        } else if (p.kind == "shell") {
+            ctx.fillStyle = "#4fd1c5"; ctx.fillRect(x - 6, y, 6, 1);
+            ctx.fillStyle = "#e0fffb"; ctx.fillRect(x - 1, y - 1, 3, 3);
+        } else if (p.kind == "flask") {
+            ctx.fillStyle = "#7bd389"; ctx.fillRect(x - 1, y, 3, 2);
+            ctx.fillStyle = "#e8e8e8"; ctx.fillRect(x, y - 1, 1, 1);
+        } else if (p.kind == "fireball") {
+            let big = p.big ? 2 : 1;
+            ctx.fillStyle = "#c0392b"; ctx.fillRect(x - big, y - big, 2 * big + 1, 2 * big + 1);
+            ctx.fillStyle = "#ffb347"; ctx.fillRect(x - big + 1, y - big + 1, 2 * big - 1, 2 * big - 1);
+            ctx.fillStyle = "#fff3c4"; ctx.fillRect(x, y, 1, 1);
+        } else if (p.kind == "barrage") {
+            ctx.fillStyle = "#9aa6b2"; ctx.fillRect(x - 1, y - 2, 2, 4);
+            ctx.fillStyle = "#ffb347"; ctx.fillRect(x - 1, y - 4, 2, 2);
+            ctx.fillStyle = "#fff3c4"; ctx.fillRect(x - 1, y - 5, 1, 1);
+        }
+    }
+}
+
+function drawLines(ctx) {
+    for (let i = 0; i < B.lines.length; i++) {
+        let L = B.lines[i];
+        ctx.fillStyle = L.color;
+        if (L.jag) {
+            // 번개: 들쭉날쭉한 선
+            let n = Math.max(2, Math.floor(Math.hypot(L.x1 - L.x0, L.y1 - L.y0) / 5));
+            let px = L.x0, py = L.y0;
+            for (let k = 1; k <= n; k++) {
+                let tt = k / n;
+                let nx = L.x0 + (L.x1 - L.x0) * tt + (k < n ? L.jag[k % L.jag.length] : 0);
+                let ny = L.y0 + (L.y1 - L.y0) * tt + (k < n ? L.jag[(k + 3) % L.jag.length] : 0);
+                pixelLine(ctx, px, py, nx, ny);
+                px = nx; py = ny;
+            }
+        } else {
+            pixelLine(ctx, L.x0, L.y0, L.x1, L.y1);
+        }
+    }
+}
+
+function pixelLine(ctx, x0, y0, x1, y1) {
+    x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
+    let dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0);
+    let sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+    let err = dx + dy, guard = 0;
+    while (guard++ < 2000) {
+        ctx.fillRect(x0, y0, 1, 1);
+        if (x0 == x1 && y0 == y1) break;
+        let e2 = 2 * err;
+        if (e2 >= dy) { err += dy; x0 += sx; }
+        if (e2 <= dx) { err += dx; y0 += sy; }
+    }
+}
+
+function drawParticles(ctx) {
+    for (let i = 0; i < B.particles.length; i++) {
+        let p = B.particles[i];
+        let k = p.life / p.max;
+        if (p.kind == "ring") {
+            let r = Math.round(p.size * (1 - k) + 1);
+            ctx.fillStyle = p.color;
+            for (let a = 0; a < 16; a++) {
+                let an = a / 16 * Math.PI * 2;
+                ctx.fillRect(Math.round(p.x + Math.cos(an) * r), Math.round(p.y + Math.sin(an) * r * 0.7), 1, 1);
+            }
+            continue;
+        }
+        if (p.kind == "flash") {
+            let r = Math.round(p.size * k);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(Math.round(p.x - r), Math.round(p.y - r), r * 2 + 1, r * 2 + 1);
+            continue;
+        }
+        let s = p.size;
+        if (p.kind == "smoke") s = Math.max(1, Math.round(p.size * (0.5 + (1 - k))));
+        ctx.fillStyle = (p.color2 && k < 0.5) ? p.color2 : p.color;
+        ctx.fillRect(Math.round(p.x), Math.round(p.y), s, s);
+    }
+}
+
+function drawTexts(ctx) {
+    for (let i = 0; i < B.texts.length; i++) {
+        let tx = B.texts[i];
+        drawPixelText(ctx, tx.s, tx.x, tx.y, tx.color);
+    }
+}

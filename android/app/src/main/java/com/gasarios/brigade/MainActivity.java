@@ -1,11 +1,15 @@
 package com.gasarios.brigade;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -25,7 +29,10 @@ public class MainActivity extends Activity {
     // 앱 안의 파일을 이 가상 주소로 연다. (file:// 로 열면 저장 기능 등에 제약이 생긴다)
     private static final String GAME_URL = "https://appassets.androidplatform.net/assets/index.html";
 
+    private static final int REQ_PICK_IMAGE = 1001;
+
     private WebView webView;
+    private ValueCallback<Uri[]> pendingFileCallback;   // 갤러리에서 그림을 고르는 중일 때 결과를 돌려줄 곳
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -43,13 +50,30 @@ public class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true);      // 게임 코드 실행
         settings.setDomStorageEnabled(true);      // 세이브 데이터 저장(localStorage)
         settings.setAllowFileAccess(false);
-        settings.setAllowContentAccess(false);
+        settings.setAllowContentAccess(true);     // 갤러리에서 고른 그림을 읽으려면 필요
         settings.setMediaPlaybackRequiresUserGesture(false);
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 return assetLoader.shouldInterceptRequest(request.getUrl());
+            }
+        });
+
+        // 게임에서 '일러스트 바꾸기'를 누르면 갤러리(사진 선택 화면)를 연다
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (pendingFileCallback != null) pendingFileCallback.onReceiveValue(null);
+                pendingFileCallback = callback;
+                try {
+                    Intent intent = params.createIntent();
+                    startActivityForResult(intent, REQ_PICK_IMAGE);
+                } catch (Exception e) {
+                    pendingFileCallback = null;
+                    return false;
+                }
+                return true;
             }
         });
 
@@ -110,6 +134,29 @@ public class MainActivity extends Activity {
     public void onMultiWindowModeChanged(boolean isInMultiWindowMode) {
         super.onMultiWindowModeChanged(isInMultiWindowMode);
         updateSystemBars();
+    }
+
+    // 갤러리에서 그림을 고르고 돌아왔을 때
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQ_PICK_IMAGE) {
+            if (pendingFileCallback != null) {
+                pendingFileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));
+                pendingFileCallback = null;
+            }
+            return;
+        }
+        super.onActivityResult(requestCode, resultCode, data);
+    }
+
+    // 뒤로 가기: 게임 안의 팝업이 열려 있으면 그것만 닫는다.
+    // 닫을 게 없으면 앱을 끄지 않고 뒤로 보낸다 (방치형이라 다시 열면 그대로 이어진다).
+    @Override
+    public void onBackPressed() {
+        if (webView == null) { super.onBackPressed(); return; }
+        webView.evaluateJavascript("(window.onAndroidBack && window.onAndroidBack()) ? 'yes' : 'no'", result -> {
+            if (result == null || !result.contains("yes")) moveTaskToBack(true);
+        });
     }
 
     // 앱이 완전히 가려지면 게임을 멈춰 배터리를 아낀다.

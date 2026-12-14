@@ -5,231 +5,205 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>포탈 너머의 여단장</title>
 <style>
-  /* 화면 틀(레이아웃). 게임 로직과는 상관없는 부분이다. */
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { width: 100%; height: 100%; overflow: hidden; }
-  body {
-    background: #1b1712; color: #e8dcc0;
-    font-family: system-ui, sans-serif; font-size: 14px;
-    display: flex; flex-direction: column;          /* 분할 화면(정사각형에 가까움): 위아래로 배치 */
-    -webkit-user-select: none; user-select: none;
-  }
-  #field { flex: 1.6; min-height: 0; position: relative; border-bottom: 1px solid #4a3f2c; }
-  #panel { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 12px; }
-  canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
+/* ================================================================
+   화면 틀(레이아웃)과 색. 게임 로직은 js 폴더에 있다.
+   ================================================================ */
+:root {
+  --bg: #15110d; --panel: #1d1712; --card: #271f17; --card2: #2f2519;
+  --line: #44372a; --brass: #c9a227; --brass-d: #8d7019;
+  --text: #ece1ca; --muted: #9c8e76; --teal: #4fd1c5; --red: #e0553a; --green: #7bd389; --violet: #a777e0;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text);
+  font-family: system-ui, "Noto Sans KR", sans-serif; font-size: 13px; -webkit-user-select: none; user-select: none; }
+button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
+img.px { image-rendering: pixelated; }
+.hidden { display: none !important; }
 
-  /* 전체 가로 화면(가로가 세로의 1.4배 이상): 좌우로 배치 */
-  @media (min-aspect-ratio: 7/5) {
-    body { flex-direction: row; }
-    #field { flex: 2; border-bottom: none; border-right: 1px solid #4a3f2c; }
-    #panel { flex: 1; }
-  }
+/* ---------- 전체 배치: 분할 화면(기본) = 위아래 ---------- */
+#app { position: fixed; inset: 0; display: grid;
+  grid-template-rows: auto minmax(0, 1.5fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "top" "field" "panel"; }
+#app.collapsed { grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "top" "field"; }
+#app.collapsed #panel { display: none; }
 
-  h1 { font-size: 16px; color: #c9a227; margin-bottom: 2px; }
-  .sub { color: #8f8470; font-size: 12px; margin-bottom: 10px; }
-  .row { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid #2c261c; }
-  .row span:first-child { color: #8f8470; }
-  .row span:last-child { color: #e8dcc0; text-align: right; }
-  .ok { color: #4fd1c5 !important; }
-  button {
-    margin-top: 10px; width: 100%; min-height: 48px;          /* 엄지로 누르기 편한 높이 */
-    background: #3a2f1c; color: #e8dcc0; font-size: 15px;
-    border: 1px solid #c9a227; border-radius: 8px;
-  }
-  button:active { background: #c9a227; color: #1b1712; }
+/* ---------- 전체 가로 화면 = 좌우 ---------- */
+@media (min-aspect-ratio: 7/5) {
+  #app { grid-template-columns: minmax(0, 1.9fr) minmax(230px, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "field top" "field panel"; }
+  #app.collapsed { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "top" "field"; }
+  #field { border-right: 1px solid var(--line); }
+}
+
+/* ---------- 자원 줄 ---------- */
+#topbar { grid-area: top; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; padding: 5px 10px;
+  background: #110d0a; border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden; }
+.res { display: flex; align-items: center; gap: 4px; }
+.res img { width: 15px; height: 15px; }
+.res b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.res small { color: var(--muted); font-size: 11px; }
+#wave-label { margin-left: auto; color: var(--brass); font-size: 12px; }
+
+/* ---------- 전장 ---------- */
+#field { grid-area: field; position: relative; overflow: hidden; background: #100b22; }
+#cv { position: absolute; left: 0; bottom: 0; image-rendering: pixelated; }
+#hud { position: absolute; left: 6px; top: 6px; width: min(46%, 190px); pointer-events: none; }
+#fort-bar { position: relative; height: 14px; background: #241a14; border: 1px solid #5a4530; border-radius: 3px; overflow: hidden; }
+#fort-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: linear-gradient(#e8b84a, #b0802a); transition: width .15s; }
+#fort-fill.low { background: linear-gradient(#f07050, #b03a2a); }
+#fort-text { position: absolute; inset: 0; font-size: 10px; line-height: 12px; text-align: center; color: #1a120a; font-weight: 700; }
+#enemy-left { margin-top: 3px; font-size: 11px; color: #e8d8c0; text-shadow: 0 1px 2px #000; }
+#hud-btns { position: absolute; right: 6px; top: 6px; display: flex; gap: 5px; }
+.hbtn { min-width: 38px; height: 30px; padding: 0 8px; border-radius: 6px; background: rgba(20,14,10,.78);
+  border: 1px solid #6a5436; font-size: 12px; color: var(--text); }
+.hbtn.on { border-color: var(--teal); color: var(--teal); }
+#bossbar { margin-top: 6px; pointer-events: none; }
+#boss-name { font-size: 11px; color: #ffb3a0; text-shadow: 0 1px 2px #000; font-weight: 700; }
+#boss-track { height: 7px; margin-top: 2px; background: #2a1010; border: 1px solid #7a2a2a; border-radius: 3px; overflow: hidden; }
+#boss-fill { height: 100%; background: linear-gradient(#ff6a4a, #a82a1a); width: 100%; }
+#banner { position: absolute; left: 0; right: 0; top: 36%; text-align: center; pointer-events: none;
+  font-size: 20px; font-weight: 800; letter-spacing: 1px; color: #fff3c4; text-shadow: 0 2px 0 #3a2410, 0 0 12px rgba(0,0,0,.8);
+  opacity: 0; transition: opacity .25s, transform .25s; transform: translateY(6px); }
+#banner.show { opacity: 1; transform: translateY(0); }
+#banner.red { color: #ffb3a0; }
+#banner.teal { color: #b9f5ee; }
+#banner small { display: block; font-size: 12px; font-weight: 600; margin-top: 2px; color: #f0e0c0; }
+#btn-start { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 10px 22px; border-radius: 22px;
+  background: #3a2c18; border: 2px solid var(--brass); font-weight: 700; color: #fff3c4; }
+#skills { position: absolute; right: 6px; top: 42px; display: flex; gap: 7px; }
+.skill { position: relative; width: 46px; height: 46px; border-radius: 50%; background: rgba(28,20,14,.85); border: 2px solid var(--brass);
+  display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.skill img { width: 24px; height: 24px; position: relative; z-index: 1; }
+.skill .cdv { position: absolute; inset: 0; background: conic-gradient(rgba(0,0,0,.72) calc(var(--p, 0) * 1%), transparent 0); z-index: 2; }
+.skill .cost { position: absolute; bottom: 1px; left: 0; right: 0; font-size: 9px; text-align: center; color: #b9f5ee; z-index: 3; text-shadow: 0 1px 1px #000; }
+.skill.off { border-color: #5a4a36; filter: saturate(.4); }
+.skill.ready { box-shadow: 0 0 0 2px rgba(79,209,197,.35); }
+#btn-reopen { position: absolute; left: 6px; bottom: 8px; }
+
+/* ---------- 관리 패널 ---------- */
+#panel { grid-area: panel; display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-top: 1px solid var(--line); }
+@media (min-aspect-ratio: 7/5) { #panel { border-top: none; } }
+#tabs { display: flex; border-bottom: 1px solid var(--line); flex-shrink: 0; }
+#tabs button { flex: 1; padding: 8px 0; color: var(--muted); font-weight: 600; border-bottom: 2px solid transparent; }
+#tabs button.on { color: var(--brass); border-bottom-color: var(--brass); }
+#tab-body { flex: 1; overflow-y: auto; padding: 8px 8px 16px; -webkit-overflow-scrolling: touch; }
+.sec { margin: 4px 2px 6px; font-size: 12px; color: var(--brass); font-weight: 700; display: flex; justify-content: space-between; align-items: baseline; }
+.sec small { color: var(--muted); font-weight: 400; font-size: 11px; }
+.card { display: flex; gap: 8px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 7px 8px; margin-bottom: 6px; }
+.card .info { flex: 1; min-width: 0; }
+.card .name { font-weight: 700; }
+.card .lv { color: var(--teal); font-size: 12px; margin-left: 4px; }
+.card .stat { color: #d9ccb2; font-size: 11.5px; margin-top: 2px; }
+.card .desc { color: var(--muted); font-size: 11px; margin-top: 2px; line-height: 1.35; }
+.ticon { width: 32px; height: 28px; flex-shrink: 0; }
+.buy { min-width: 74px; min-height: 40px; padding: 4px 6px; border-radius: 7px; background: #3a2c18; border: 1px solid var(--brass-d);
+  font-size: 11.5px; line-height: 1.3; color: #fff3c4; flex-shrink: 0; }
+.buy img { width: 11px; height: 11px; vertical-align: -1px; }
+.buy.no { background: #241c14; border-color: #3a2e22; color: #7d705c; }
+.buy.max { background: #1f1a14; border-color: #3a2e22; color: var(--muted); }
+.floor-row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.floor-name { width: 30px; color: var(--muted); font-size: 12px; text-align: center; }
+.slot { flex: 1; min-height: 40px; display: flex; align-items: center; gap: 5px; padding: 4px 6px; border-radius: 7px; background: var(--card);
+  border: 1px dashed #5a4a36; font-size: 12px; text-align: left; }
+.slot.filled { border-style: solid; border-color: var(--line); }
+.slot img { width: 24px; height: 21px; }
+.slot .sl { color: var(--teal); font-size: 11px; }
+.hchip { width: 36px; height: 36px; border-radius: 6px; border: 1px solid var(--line); background: #201810; overflow: hidden; flex-shrink: 0; }
+.hchip img { width: 100%; height: 100%; object-fit: cover; }
+.hint { color: var(--muted); font-size: 11px; margin: 0 2px 8px; }
+.portrait-thumb { width: 56px; height: 56px; border-radius: 8px; border: 1px solid var(--line); background: #2c2238; object-fit: cover; flex-shrink: 0; }
+.locked { opacity: .55; }
+.hero-btns { display: flex; flex-direction: column; gap: 5px; }
+.row { display: flex; justify-content: space-between; padding: 5px 2px; border-bottom: 1px solid #2c241a; font-size: 12px; }
+.row span:first-child { color: var(--muted); }
+.tog { min-height: 34px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); font-size: 12px; }
+.tog.on { border-color: var(--teal); color: var(--teal); }
+.btnrow { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+.wbtn { min-height: 36px; padding: 0 12px; border-radius: 7px; border: 1px solid var(--brass-d); background: #3a2c18; color: #fff3c4; font-size: 12px; }
+.wbtn.danger { border-color: #7a2a2a; background: #2a1414; color: #ffb3a0; }
+
+/* ---------- 팝업 ---------- */
+#modal { position: fixed; inset: 0; background: rgba(8,6,4,.72); display: flex; align-items: flex-end; justify-content: center; z-index: 50; }
+#modal.center { align-items: center; }
+.sheet { width: min(100%, 520px); max-height: 92%; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px 12px 0 0; padding: 12px; }
+#modal.center .sheet { border-radius: 12px; width: min(94%, 460px); }
+.sheet h3 { font-size: 15px; color: var(--brass); margin-bottom: 8px; }
+.sheet p { color: #d9ccb2; line-height: 1.5; margin-bottom: 8px; }
+.pick { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px; margin-bottom: 6px; border-radius: 8px; background: var(--card); border: 1px solid var(--line); text-align: left; }
+.pick.cur { border-color: var(--teal); }
+.pick img { width: 30px; height: 26px; }
+textarea { width: 100%; height: 90px; background: #110d0a; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px; font-size: 11px; font-family: monospace; }
+.hero-detail { display: flex; gap: 12px; }
+.hero-detail .big { width: 42%; max-width: 200px; aspect-ratio: 1; border-radius: 10px; border: 1px solid var(--line); background: radial-gradient(#3a2c50, #1c1428); object-fit: cover; flex-shrink: 0; }
+@media (max-width: 380px) { .hero-detail { flex-direction: column; } .hero-detail .big { width: 70%; max-width: none; align-self: center; } }
+
+/* 스토리 대화창 */
+#story { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; background: linear-gradient(transparent 30%, rgba(8,6,4,.85)); }
+.dlg { width: min(100%, 640px); margin: 8px; padding: 10px 12px 12px; background: rgba(28,21,14,.96); border: 2px solid var(--brass-d); border-radius: 10px; display: flex; gap: 10px; min-height: 96px; }
+.dlg img { width: 72px; height: 72px; border-radius: 8px; border: 1px solid var(--line); background: #2c2238; object-fit: cover; flex-shrink: 0; }
+.dlg .who { color: var(--brass); font-weight: 700; margin-bottom: 4px; font-size: 13px; }
+.dlg .txt { line-height: 1.55; font-size: 13.5px; min-height: 42px; }
+.dlg .narr { color: #d9ccb2; font-style: italic; }
+.dlg .ttl { font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+.dlg .nav { display: flex; justify-content: flex-end; gap: 12px; margin-top: 6px; font-size: 11.5px; color: var(--muted); }
+
+#toast { position: fixed; left: 50%; top: 44px; transform: translateX(-50%); z-index: 70; pointer-events: none; display: flex; flex-direction: column; gap: 4px; align-items: center; }
+.toast { background: rgba(28,21,14,.95); border: 1px solid var(--brass-d); border-radius: 16px; padding: 6px 14px; font-size: 12px; animation: tin .25s; }
+@keyframes tin { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 </style>
 </head>
 <body>
-  <div id="field"><canvas id="cv"></canvas></div>
-  <div id="panel">
-    <h1>포탈 너머의 여단장</h1>
-    <div class="sub">설치 테스트 · 빌드 <span id="build">-</span></div>
+<div id="app">
+  <header id="topbar">
+    <div class="res"><img class="px" id="ico-gold"><b id="v-gold">0</b></div>
+    <div class="res"><img class="px" id="ico-steel"><b id="v-steel">0</b></div>
+    <div class="res"><img class="px" id="ico-ether"><b id="v-ether">0</b><small id="v-ether-rate"></small></div>
+    <div id="wave-label"></div>
+  </header>
 
-    <div class="row"><span>설치</span><span class="ok">성공</span></div>
-    <div class="row"><span>창 크기 (화면 단위)</span><span id="size">-</span></div>
-    <div class="row"><span>실제 픽셀</span><span id="pixels">-</span></div>
-    <div class="row"><span>가로:세로 비율</span><span id="ratio">-</span></div>
-    <div class="row"><span>배치 모드</span><span id="mode">-</span></div>
-    <div class="row"><span>도트 확대 배율</span><span id="scale">-</span></div>
-    <div class="row"><span>프레임 (FPS)</span><span id="fps">-</span></div>
-    <div class="row"><span>저장 테스트 (누른 횟수)</span><span id="count">0</span></div>
-    <div class="row"><span>꺼둔 동안 지난 시간</span><span id="away">-</span></div>
+  <main id="field">
+    <canvas id="cv"></canvas>
+    <div id="hud">
+      <div id="fort-bar"><div id="fort-fill"></div><span id="fort-text"></span></div>
+      <div id="enemy-left"></div>
+      <div id="bossbar" class="hidden"><div id="boss-name"></div><div id="boss-track"><div id="boss-fill"></div></div></div>
+    </div>
+    <div id="hud-btns">
+      <button class="hbtn" id="btn-speed">×1</button>
+      <button class="hbtn" id="btn-auto">자동</button>
+      <button class="hbtn" id="btn-panel">접기</button>
+    </div>
+    <div id="banner"></div>
+    <button id="btn-start" class="hidden">웨이브 시작</button>
+    <div id="skills"></div>
+  </main>
 
-    <button id="btn">눌러서 저장 테스트</button>
-  </div>
+  <section id="panel">
+    <nav id="tabs">
+      <button data-tab="turret">포대</button>
+      <button data-tab="hero">영웅</button>
+      <button data-tab="base">기지</button>
+      <button data-tab="log">기록</button>
+    </nav>
+    <div id="tab-body"></div>
+  </section>
+</div>
+
+<div id="modal" class="hidden"></div>
+<div id="story" class="hidden"></div>
+<div id="toast"></div>
+<input type="file" id="file-input" accept="image/*" style="display:none">
 
 <script src="version.js"></script>
-<script>
-// ================================================================
-//  설치 테스트용 코드
-//  C를 아는 사람이 읽기 쉽게 C에 가까운 스타일로 썼다.
-//  - let   : C의 지역 변수 선언 (타입은 안 쓴다. 값에 따라 정해짐)
-//  - const : C의 const 변수
-//  - function 이름(인자) { } : C 함수와 같다. 반환 타입은 안 쓴다.
-//  - document.getElementById("x") : 화면(HTML)에서 id가 x인 요소를 찾는다.
-// ================================================================
-
-const LOGICAL_HEIGHT = 90;           // 전장의 도트 해상도 세로 크기 (화면이 커지면 정수배로 확대)
-const ENEMY_COUNT = 40;
-const SAVE_KEY = "brigade_test_save"; // 세이브 데이터 이름
-
-// ---------- 세이브 데이터 ----------
-// localStorage: 앱을 꺼도 남는 저장 공간. C로 치면 작은 파일 하나에 문자열을 쓰는 것과 비슷하다.
-let save = { count: 0, lastSeen: 0 };
-
-function loadSave() {
-    let text = localStorage.getItem(SAVE_KEY);
-    if (text != null) {
-        save = JSON.parse(text);     // 문자열 → 구조체(객체)
-    }
-}
-
-function writeSave() {
-    save.lastSeen = Date.now();      // 현재 시각 (밀리초)
-    localStorage.setItem(SAVE_KEY, JSON.stringify(save));   // 구조체 → 문자열
-}
-
-// 꺼둔 동안 지난 시간 표시. 실제 게임에서는 이 시간만큼 자원을 쌓아 준다.
-function showAwayTime() {
-    if (save.lastSeen == 0) {
-        document.getElementById("away").textContent = "첫 실행";
-        return;
-    }
-    let sec = Math.floor((Date.now() - save.lastSeen) / 1000);
-    let min = Math.floor(sec / 60);
-    sec = sec % 60;
-    document.getElementById("away").textContent = min + "분 " + sec + "초";
-}
-
-// ---------- 전장 (도트 캔버스) ----------
-const canvas = document.getElementById("cv");
-const ctx = canvas.getContext("2d");   // 2D 그리기 도구
-let viewW = 160;                        // 도트 해상도 가로 (창 비율에 따라 달라짐)
-let pixelScale = 1;
-
-// 적 배열. C의 struct 배열과 같은 개념이다.
-let enemies = [];
-for (let i = 0; i < ENEMY_COUNT; i++) {
-    enemies.push({ x: 0, y: 0, speed: 0 });
-}
-
-function respawn(e, startAnywhere) {
-    e.x = startAnywhere ? 40 + Math.random() * viewW : viewW + Math.random() * 40;
-    e.y = 40 + Math.random() * (LOGICAL_HEIGHT - 50);
-    e.speed = 8 + Math.random() * 12;     // 초당 도트 수
-}
-
-// 창 크기가 바뀔 때마다(분할 화면 비율 변경 포함) 호출된다.
-function onResize() {
-    const field = document.getElementById("field");
-    const w = field.clientWidth;
-    const h = field.clientHeight;
-
-    // 정수배 확대: 늘리거나 찌그러뜨리지 않고, 남는 공간만큼 더 넓게 보여준다.
-    pixelScale = Math.max(1, Math.floor(h * window.devicePixelRatio / LOGICAL_HEIGHT));
-    viewW = Math.floor(w * window.devicePixelRatio / pixelScale);
-
-    canvas.width = viewW;
-    canvas.height = LOGICAL_HEIGHT;
-    canvas.style.width = (viewW * pixelScale / window.devicePixelRatio) + "px";
-    canvas.style.height = (LOGICAL_HEIGHT * pixelScale / window.devicePixelRatio) + "px";
-
-    for (let i = 0; i < enemies.length; i++) {
-        respawn(enemies[i], true);
-    }
-
-    // 화면 정보 표시
-    const dpr = window.devicePixelRatio;
-    const ww = window.innerWidth;
-    const wh = window.innerHeight;
-    document.getElementById("size").textContent = ww + " × " + wh;
-    document.getElementById("pixels").textContent = Math.round(ww * dpr) + " × " + Math.round(wh * dpr);
-    document.getElementById("ratio").textContent = (ww / wh).toFixed(2);
-    document.getElementById("mode").textContent = (ww / wh >= 1.4) ? "전체 가로 (좌우 배치)" : "분할 화면 (위아래 배치)";
-    document.getElementById("scale").textContent = pixelScale + "배";
-}
-
-function draw() {
-    // 하늘과 땅
-    ctx.fillStyle = "#2a2318";
-    ctx.fillRect(0, 0, viewW, LOGICAL_HEIGHT);
-    ctx.fillStyle = "#3b3122";
-    ctx.fillRect(0, LOGICAL_HEIGHT - 12, viewW, 12);
-
-    // 요새 (황동색)
-    ctx.fillStyle = "#c9a227";
-    ctx.fillRect(6, 30, 22, LOGICAL_HEIGHT - 42);
-    ctx.fillStyle = "#4fd1c5";              // 에테르 창문
-    ctx.fillRect(14, 40, 6, 4);
-    ctx.fillRect(14, 54, 6, 4);
-
-    // 적 (붉은 마물)
-    ctx.fillStyle = "#c0503a";
-    for (let i = 0; i < enemies.length; i++) {
-        const e = enemies[i];
-        ctx.fillRect(Math.floor(e.x), Math.floor(e.y), 3, 3);
-    }
-}
-
-// ---------- 메인 루프 ----------
-// requestAnimationFrame: 화면이 새로 그려질 때마다(보통 초당 60~120번) 함수를 불러 준다.
-// C 게임의 while(running) { update(); draw(); } 와 같은 역할이다.
-let lastTime = 0;
-let fpsFrames = 0;
-let fpsTimer = 0;
-
-function frame(now) {
-    let dt = (now - lastTime) / 1000;      // 지난 프레임 이후 흐른 시간(초)
-    lastTime = now;
-    if (dt > 0.1) dt = 0.1;                // 앱이 멈췄다 돌아오면 한 번에 크게 튀지 않게
-
-    for (let i = 0; i < enemies.length; i++) {
-        const e = enemies[i];
-        e.x -= e.speed * dt;
-        if (e.x < 30) respawn(e, false);   // 요새에 닿으면 오른쪽에서 다시 등장
-    }
-    draw();
-
-    fpsFrames++;
-    fpsTimer += dt;
-    if (fpsTimer >= 1) {
-        document.getElementById("fps").textContent = fpsFrames;
-        fpsFrames = 0;
-        fpsTimer = 0;
-    }
-    requestAnimationFrame(frame);
-}
-
-// ---------- 시작 ----------
-function main() {
-    if (typeof BUILD_NUMBER != "undefined") {
-        document.getElementById("build").textContent = BUILD_NUMBER;
-    }
-
-    loadSave();
-    showAwayTime();
-    document.getElementById("count").textContent = save.count;
-
-    document.getElementById("btn").addEventListener("click", function () {
-        save.count++;
-        writeSave();
-        document.getElementById("count").textContent = save.count;
-    });
-
-    window.addEventListener("resize", onResize);
-    onResize();
-
-    // 5초마다, 그리고 앱이 가려질 때 저장한다.
-    setInterval(writeSave, 5000);
-    document.addEventListener("visibilitychange", function () {
-        if (document.hidden) writeSave();
-        else showAwayTime();
-    });
-
-    requestAnimationFrame(function (t) { lastTime = t; frame(t); });
-}
-
-main();
-</script>
+<script src="js/data.js"></script>
+<script src="js/util.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/render.js"></script>
+<script src="js/battle.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
 </body>
 </html>
