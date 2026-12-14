@@ -1,0 +1,52 @@
+plugins {
+    id 'com.android.application'
+}
+
+// GitHub에서 빌드할 때마다 번호가 1씩 올라간다. 번호가 커야 기존 앱 위에 업데이트로 설치된다.
+def buildNumber = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+
+android {
+    namespace 'com.gasarios.brigade'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.gasarios.brigade'
+        minSdk 26
+        targetSdk 35
+        versionCode buildNumber
+        versionName "0.0.${buildNumber}"
+    }
+
+    // 서명 키를 저장소에 고정해 둔다.
+    // 빌드할 때마다 키가 바뀌면 업데이트 설치가 막히고, 앱을 지웠다 다시 깔아야 해서 세이브가 날아간다.
+    signingConfigs {
+        debug {
+            storeFile file('../keystore/brigade-debug.jks')
+            storePassword 'brigade-debug'
+            keyAlias 'brigade'
+            keyPassword 'brigade-debug'
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    // 게임 본체(HTML·JS)는 저장소 최상위의 game 폴더에 있고, 빌드할 때 앱 안에 그대로 들어간다.
+    sourceSets {
+        main {
+            assets.srcDirs = ['../../game']
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+}
