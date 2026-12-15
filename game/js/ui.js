@@ -208,7 +208,7 @@ function heroOnFloor(f) {
 
 // 사용자가 고른 일러스트는 기본 원화보다 우선한다. 원화는 세이브에 넣지 않는다.
 function heroImage(id, cls) {
-    const src = ILLUST[id] || "art/portraits/" + id + ".webp";
+    const src = ILLUST[id] || "art/portraits/" + id + ".svg";
     const style = ILLUST[id] ? " custom" : "";
     return '<img class="portrait ' + cls + style + '" data-fallback="' + id +
            '" alt="' + HEROES[id].name + '" src="' + src + '">';

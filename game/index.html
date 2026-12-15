@@ -115,6 +115,8 @@ img.px { image-rendering: pixelated; }
 .portrait { display: block; object-fit: cover; object-position: 50% 20%; }
 .portrait.custom { object-position: center; }
 .chip-art, .thumb-art { width: 100%; height: 100%; }
+.chip-art:not(.custom):not(.px) { transform: scale(1.4); transform-origin: 50% 37%; }
+.thumb-art:not(.custom):not(.px) { transform: scale(1.2); transform-origin: 50% 37%; }
 .engineer { --accent: #ffb060; }
 .gunner { --accent: #edb4cd; }
 .alchemist { --accent: #84ebce; }

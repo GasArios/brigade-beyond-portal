@@ -1,31 +1,34 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 26 26" shape-rendering="crispEdges">
   <title>카트린 폰 하겐</title>
-  <!-- 바람에 날리는 은발과 예복 자락 -->
+  <!-- 바람에 날리는 은발과 코트 자락 -->
   <path fill="#1b142b" d="M8 4h11v3h2v8h1v2h-3v3h-2v1H7v-1H3v-1H1v-4h2v-3h1V8h2V6h2z"/>
-  <path fill="#82789f" d="M6 8h14v7h1v1h-5v3H6v-1H2v-2h2v-3h1v-3h1z"/>
-  <path fill="#c0b7d9" d="M8 6h5v8h-3v2H8v2H4v-1H2v-1h2v-1h1v-2h1V9h2zM18 11h2v5h-2z"/>
+  <path fill="#888699" d="M6 8h14v7h1v1h-5v3H6v-1H2v-2h2v-3h1v-3h1z"/>
+  <path fill="#c5c5d2" d="M8 6h5v8h-3v2H8v2H4v-1H2v-1h2v-1h1v-2h1V9h2zM18 11h2v5h-2z"/>
   <path fill="#fff2df" d="M8 7h2v4H9v2H8v1H6v1H4v-1h1v-1h1v-2h1V9h1zM3 16h3v1H3z"/>
   <path fill="#271631" d="M10 14h9v2h2v4h-2v5h-5v-2h-1v2H8v-3H5v-2h2v-3h1v-2h2z"/>
-  <path fill="#24305a" d="M9 16h10v4h-1v2H8v-2H7v-1h2z"/>
-  <path fill="#5369a0" d="M10 17h2v3h-2zM16 17h2v4h-1v-1h-1zM8 21h3v1H8z"/>
-  <path fill="#e69947" d="M8 16h4v1H8zM8 17h1v2H8zM10 17h1v2h-1zM17 16h3v2h-1v-1h-2zM12 19h1v2h4v1h-6v-1h1z"/>
+  <path fill="#303245" d="M9 16h10v4h-1v2H8v-2H7v-1h2z"/>
+  <path fill="#505669" d="M10 17h2v3h-2zM16 17h2v4h-1v-1h-1zM8 21h3v1H8z"/>
+  <path fill="#a78160" d="M8 16h4v1H8zM8 17h1v2H8zM10 17h1v2h-1zM17 16h3v2h-1v-1h-2zM12 19h1v2h4v1h-6v-1h1z"/>
   <path fill="#ffdf88" d="M8 16h3v1H8zM17 16h2v1h-2zM14 20h1v1h-1zM9 23h2v1H9zM16 23h2v1h-2z"/>
   <path fill="#fff5ec" d="M13 16h3v3h-3zM9 19h2v1H9zM18 18h2v2h-2z"/>
-  <path fill="#c52853" d="M14 16h1v2h-1zM6 21h2v1H6z"/>
+  <!-- 포도주색 목도리 -->
+  <path fill="#742d44" d="M8 15h11v2h-3v2h-3v-2h-3v-1H8zM13 18h2v2h-2z"/>
+  <path fill="#bd5660" d="M9 15h4v1H9zM12 16h4v1h-4zM14 18h1v1h-1z"/>
+  <path fill="#df8950" d="M8 19h2v1H8z"/>
   <!-- 얼굴과 비스듬한 앞머리 -->
   <path fill="#2a1931" d="M9 7h12v6h-1v1h-2v1h-1v1h-6v-1H9v-2H8V9h1z"/>
   <path fill="#eba184" d="M10 8h10v5h-1v1h-2v1h-5v-1h-2z"/>
   <path fill="#ffe7ce" d="M13 10h5V9h1v2h1v2h-1v1h-2v1h-5v-2h-1v-1h2z"/>
   <path fill="#fdf1ef" d="M10 7h10v1h-2v1h-2v1h-3v1h-2v2h-1v2H9v-2H8v-3h2z"/>
-  <path fill="#b3a2c8" d="M8 8h3v2h-1v2H9v1H8zM14 8h4v1h-2v1h-2v1h-2v-1h1V9h1zM18 8h2v2h-1V9h-1z"/>
+  <path fill="#c2bbcc" d="M8 8h3v2h-1v2H9v1H8zM14 8h4v1h-2v1h-2v1h-2v-1h1V9h1zM18 8h2v2h-1V9h-1z"/>
   <path fill="#392038" d="M12 10h2v1h2v2h-3v-2h-1zM18 10h3v1h-1v2h-2zM15 14h2v1h-2z"/>
   <path fill="#ed3557" d="M14 12h2v1h-2zM19 12h1v1h-1z"/>
   <path fill="#ffe5c9" d="M14 11h1v1h-1zM18 10h1v1h-1z"/>
   <!-- 장교모와 날개 휘장 -->
   <path fill="#181126" d="M6 2h3V1h11v1h2v1h1v2h-2v2h2v1H13v1H7V8H6V7H5V6H4V3h2z"/>
-  <path fill="#34416e" d="M6 3h3V2h11v1h2v2h-3v1H9v1H7V6H6V5H5V4h1z"/>
-  <path fill="#1f264d" d="M7 4h4V3h4v3H9v1H7zM19 3h2v2h-2z"/>
-  <path fill="#91a1cf" d="M6 3h3v1H6zM9 2h5v1H9z"/>
-  <path fill="#ce843d" d="M7 7h3V6h10v1H10v1H7zM13 3h2v1h3V3h2v1h-1v1h-5V4h-1z"/>
-  <path fill="#ffe18b" d="M9 6h2v1H9zM16 2h1v1h1v1h-1v2h-1V4h-1V3h1zM12 3h2v1h-2zM19 3h1v1h-1zM12 6h3v1h-3z"/>
+  <path fill="#41465f" d="M6 3h3V2h11v1h2v2h-3v1H9v1H7V6H6V5H5V4h1z"/>
+  <path fill="#29283d" d="M7 4h4V3h4v3H9v1H7zM19 3h2v2h-2z"/>
+  <path fill="#83859b" d="M6 3h3v1H6zM9 2h5v1H9z"/>
+  <path fill="#a67c51" d="M7 7h3V6h10v1H10v1H7zM13 3h2v1h3V3h2v1h-1v1h-5V4h-1z"/>
+  <path fill="#f8d483" d="M9 6h2v1H9zM16 2h1v1h1v1h-1v2h-1V4h-1V3h1zM12 3h2v1h-2zM19 3h1v1h-1zM12 6h3v1h-3z"/>
 </svg>
