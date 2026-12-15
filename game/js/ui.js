@@ -9,6 +9,7 @@ let EL = {};                 // 자주 쓰는 화면 요소 모음
 let ILLUST = {};             // 영웅별 사용자 일러스트 (없으면 null)
 let TICON = {};              // 포대 아이콘 이미지 주소
 let lastTabHtml = "";
+const SLOT_NAMES = ["앞", "뒤"];   // 층마다 포대 칸: 0번 = 앞쪽(가까운 줄), 1번 = 뒤쪽(먼 줄)
 let storyQueue = [];
 let storyState = null;
 let illustTarget = null;
@@ -215,16 +216,16 @@ function heroImage(id, cls) {
 }
 
 function turretTabHtml() {
-    let h = '<div class="sec">배치 <small>칸을 눌러 포대를 바꿔요</small></div>';
+    let h = '<div class="sec">배치 <small>층마다 앞쪽 포대는 가까운 줄, 뒤쪽 포대는 먼 줄을 맡아요</small></div>';
     for (let f = S.floors - 1; f >= 0; f--) {
         h += '<div class="floor-row"><span class="floor-name">' + (f + 1) + "층</span>";
         for (let s = 0; s < SLOTS_PER_FLOOR; s++) {
             let type = S.slots[f][s];
             if (type) {
                 h += '<button class="slot filled" data-act="slot" data-arg="' + f + "," + s + '"><img class="px" src="' + TICON[type] + '"><span>' +
-                     TURRETS[type].short + ' <span class="sl">Lv' + S.turretLv[type] + "</span></span></button>";
+                     '<span class="sp">' + SLOT_NAMES[s] + "</span> " + TURRETS[type].short + ' <span class="sl">Lv' + S.turretLv[type] + "</span></span></button>";
             } else {
-                h += '<button class="slot" data-act="slot" data-arg="' + f + "," + s + '"><span style="color:var(--muted)">+ 비어 있음</span></button>';
+                h += '<button class="slot" data-act="slot" data-arg="' + f + "," + s + '"><span style="color:var(--muted)"><span class="sp">' + SLOT_NAMES[s] + "</span> + 비어 있음</span></button>";
             }
         }
         let hid = heroOnFloor(f);
@@ -447,7 +448,7 @@ function isModalOpen() { return !EL["modal"].classList.contains("hidden"); }
 
 function openSlotPicker(f, s) {
     let cur = S.slots[f][s];
-    let h = "<h3>" + (f + 1) + "층 " + (s + 1) + "번 칸</h3>";
+    let h = "<h3>" + (f + 1) + "층 " + SLOT_NAMES[s] + " 포대 <small style=\"color:var(--muted);font-weight:400\">(" + (s == 0 ? "가까운 줄을 주로 맡아요" : "먼 줄을 주로 맡아요") + ")</small></h3>";
     for (let i = 0; i < TURRET_ORDER.length; i++) {
         let type = TURRET_ORDER[i];
         if (S.turretLv[type] <= 0) continue;

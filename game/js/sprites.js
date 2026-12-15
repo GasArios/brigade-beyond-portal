@@ -129,6 +129,7 @@ function hexToRgb(hex) {
 }
 
 // 버퍼 → 캔버스. white 가 true 면 모든 픽셀을 흰색으로 (피격 번쩍임용)
+// white 가 "dim" 이면 어둡고 푸르스름하게 (멀리 있는 마물용)
 function bToCanvas(b, white) {
     let cv = document.createElement("canvas");
     cv.width = b.w; cv.height = b.h;
@@ -137,7 +138,9 @@ function bToCanvas(b, white) {
     for (let i = 0; i < b.px.length; i++) {
         let c = b.px[i];
         if (c == null) continue;
-        let rgb = white ? [255, 255, 255] : hexToRgb(c);
+        let rgb = hexToRgb(c);
+        if (white == "dim") rgb = [rgb[0] * 0.72, rgb[1] * 0.72, rgb[2] * 0.80];
+        else if (white) rgb = [255, 255, 255];
         img.data[i * 4] = rgb[0]; img.data[i * 4 + 1] = rgb[1]; img.data[i * 4 + 2] = rgb[2]; img.data[i * 4 + 3] = 255;
     }
     cx.putImageData(img, 0, 0);
@@ -146,7 +149,7 @@ function bToCanvas(b, white) {
 
 // 한 장면(프레임)을 일반/번쩍임 두 장으로 만든다
 function makeFrame(b) {
-    return { img: bToCanvas(b, false), flash: bToCanvas(b, true), w: b.w, h: b.h };
+    return { img: bToCanvas(b, false), flash: bToCanvas(b, true), dim: bToCanvas(b, "dim"), w: b.w, h: b.h };
 }
 
 // ================================================================

@@ -1,39 +1,79 @@
 // ================================================================
 //  render.js — 전장 그리기
 //
-//  전장은 낮은 해상도(세로 약 180도트)의 캔버스에 그리고,
+//  전장은 낮은 해상도(세로 약 200도트)의 캔버스에 그리고,
 //  화면에는 정수배로 확대해서 보여준다. 그래서 도트가 또렷하다.
+//
+//  [깊이(z축)]
+//  전장은 대각선 방향의 '깊이 띠'다. 깊이 z 는 0(가장 앞) ~ 1(가장 뒤).
+//  깊이가 1 늘면 화면에서 위로 DEPTH_H, 오른쪽으로 DEPTH_DX 만큼 옮겨 그린다.
+//  DEPTH_H : DEPTH_DX = 3 : 1 이라서 도트 계단이 늘 같은 모양으로 깔끔하다.
+//  성, 땅, 그림자 등 모든 것이 이 한 가지 각도를 따른다.
 // ================================================================
 
-// 요새 치수 (도트 단위)
-const FORT_X = 4;          // 요새 왼쪽 끝
+const DEPTH_H = 36;        // 깊이 띠의 화면 높이 (도트)
+const DEPTH_DX = 12;       // 깊이 띠가 오른쪽으로 기우는 양 (= DEPTH_H / 3)
+const DEPTH_WORLD = 60;    // 깊이 1의 실제 거리 (사거리·범위 계산용)
+
+// 세계 좌표 → 화면 좌표.  x: 가로 위치, z: 깊이, alt: 땅에서의 높이
+function projX(x, z)   { return x + z * DEPTH_DX; }
+function projY(z, alt) { return VIEW.ground - z * DEPTH_H - alt; }
+
+// 요새 치수 (도트 단위). 요새 캔버스 안에서의 좌표
+const FORT_X = 4;          // 요새 캔버스의 왼쪽 끝 (화면 좌표)
+const FRONT_X0 = 4;        // 앞면 왼쪽 (요새 캔버스 기준)
+const FRONT_X1 = 56;       // 앞면 오른쪽 = 옆면이 시작되는 모서리
 const FOUND_H = 14;        // 기초부 높이
 const FLOOR_H = 30;        // 층 높이
-const FLOOR_W = 52;        // 층 너비
 const MOUNT_W = 9;         // 포대 거치대 너비
-const FORT_RIGHT = FORT_X + 4 + FLOOR_W + MOUNT_W;   // 요새 오른쪽 끝 (마물이 멈추는 곳 근처)
+const SLOT_Z = [0.26, 0.74];   // 층마다 포대 2칸의 깊이: 0번 = 앞쪽, 1번 = 뒤쪽
+const FORT_RIGHT = FORT_X + FRONT_X1 + MOUNT_W + 2;   // 마물이 멈추는 곳 (세계 x)
 
-let VIEW = { w: 320, h: 180, ground: 158, scale: 3 };
+// 굴뚝 [앞면 기준 x, 깊이, 높이]
+const CHIMNEYS = [[FRONT_X0 + 8, 0.5, 12], [FRONT_X0 + 34, 0.5, 9]];
+const FLAG_AT = [FRONT_X0 + 25, 0.82];
+
+let VIEW = { w: 320, h: 200, ground: 188, scale: 3 };
 let bgCanvas = null;       // 배경 (크기가 바뀔 때만 다시 그림)
 let portalCanvas = null;
 let fortCanvas = null;     // 요새 (층 수가 바뀔 때만 다시 그림)
 let fortCacheKey = "";
 
-function floorTop(i)  { return VIEW.ground - FOUND_H - FLOOR_H * (i + 1); }
+function floorTop(i) { return VIEW.ground - FOUND_H - FLOOR_H * (i + 1); }   // 앞면에서 i층의 위쪽 y
+function roofTop()   { return VIEW.ground - FOUND_H - FLOOR_H * S.floors; }
+
+// 지붕 위의 한 점 (앞면 기준 x, 깊이 z) → 화면 좌표
+function deckScreen(localX, z) {
+    return { x: FORT_X + localX + Math.round(z * DEPTH_DX), y: roofTop() - Math.round(z * DEPTH_H) };
+}
+function chimneyTop(i) {
+    let c = CHIMNEYS[i];
+    let p = deckScreen(c[0] + 3, c[1]);
+    return { x: p.x, y: p.y - c[2] - 1 };
+}
+
+// 포대 거치대: 요새 옆면(기울어진 면)에 붙는다. 뒤쪽 칸일수록 오른쪽 위
 function mountPos(floor, slot) {
-    return { x: FORT_X + 4 + FLOOR_W, y: floorTop(floor) + (slot == 0 ? 5 : 18) };
+    let z = SLOT_Z[slot];
+    return { x: FORT_X + FRONT_X1 - 1 + Math.round(z * DEPTH_DX), y: floorTop(floor) + 11 - Math.round(z * DEPTH_H) };
 }
 function turretPivot(floor, slot) {
     let m = mountPos(floor, slot);
     return { x: m.x + 4, y: m.y + 3 };
 }
-function heroPos(floor) {
-    return { x: FORT_X + 4 + 20, y: floorTop(floor) + FLOOR_H - 3 };   // 발 위치
+// 포대의 세계 좌표 (사거리 계산용)
+function turretWorld(floor, slot) {
+    let z = SLOT_Z[slot];
+    let p = turretPivot(floor, slot);
+    return { x: FORT_X + FRONT_X1 + 3, z: z, alt: VIEW.ground - z * DEPTH_H - p.y };
 }
-// 지붕이 높아져도 포탈이 보이게 하되 화면 위로 밀려나지 않도록 한다.
+function heroPos(floor) {
+    return { x: FORT_X + 4 + 20, y: floorTop(floor) + FLOOR_H - 3 };   // 앞면 발코니, 발 위치
+}
+// 포탈은 요새 뒤쪽 먼 땅 위에 서 있다
 function portalCenter() {
     const floors = S ? S.floors : 1;
-    return { x: FORT_X + 34, y: Math.max(54, VIEW.ground - 78 - 24 * (floors - 1)) };
+    return { x: FORT_X + 40, y: Math.max(52, VIEW.ground - DEPTH_H - 46 - 22 * (floors - 1)) };
 }
 
 // ---------- 색 보간과 디더링 ----------
@@ -63,6 +103,7 @@ function srnd() { seedState = (seedState * 16807) % 2147483647; return (seedStat
 // ---------- 배경 ----------
 function buildBackground() {
     const w = VIEW.w, h = VIEW.h, g = VIEW.ground;
+    const far = g - DEPTH_H;            // 깊이 띠의 맨 뒤 = 지평선
     bgCanvas = document.createElement("canvas");
     bgCanvas.width = w; bgCanvas.height = h;
     const ctx = bgCanvas.getContext("2d");
@@ -75,8 +116,8 @@ function buildBackground() {
     }
 
     // 하늘: 색을 16단계로 나누고 베이어 디더링으로 단계 사이를 섞는다
-    for (let y = 0; y < g; y++) {
-        let t = y / g;
+    for (let y = 0; y < far; y++) {
+        let t = y / far;
         let lv = t * (LEVELS - 1);
         let lo = Math.floor(lv), frac = lv - lo;
         let c0 = skyColorAt(lo / (LEVELS - 1)), c1 = skyColorAt(Math.min(LEVELS - 1, lo + 1) / (LEVELS - 1));
@@ -88,14 +129,14 @@ function buildBackground() {
     // 별
     srand(7);
     for (let k = 0; k < w * 0.35; k++) {
-        let x = Math.floor(srnd() * w), y = Math.floor(srnd() * g * 0.5);
+        let x = Math.floor(srnd() * w), y = Math.floor(srnd() * far * 0.5);
         let c = srnd() < 0.2 ? [200, 240, 235] : [150, 140, 190];
         put(x, y, c);
     }
     ctx.putImageData(img, 0, 0);
 
     // 큰 달 (푸른빛)과 작은 달 (붉은빛)
-    let mx = Math.floor(w * 0.70), my = Math.floor(g * 0.24);
+    let mx = Math.floor(w * 0.70), my = Math.floor(far * 0.24);
     drawDitherCircle(ctx, mx, my, 25, "#312852");
     drawDitherCircle(ctx, mx, my, 19, "#443c65");
     drawDitherCircle(ctx, mx, my, 15, "#655880");
@@ -104,22 +145,22 @@ function buildBackground() {
     fillCircle(ctx, mx - 4, my - 3, 2, "#a3c9c1");
     fillCircle(ctx, mx + 4, my + 4, 3, "#9cc2ba");
     fillCircle(ctx, mx - 1, my + 5, 1, "#a3c9c1");
-    let sx = Math.floor(w * 0.86), sy = Math.floor(g * 0.12);
-    fillCircle(ctx, sx, sy, 4, "#d9735a");
-    fillCircle(ctx, sx + 1, sy + 1, 3, "#b85a46");
+    let rx = Math.floor(w * 0.86), ry = Math.floor(far * 0.12);
+    fillCircle(ctx, rx, ry, 4, "#d9735a");
+    fillCircle(ctx, rx + 1, ry + 1, 3, "#b85a46");
 
     // 먼 산 (두 겹)
     for (let x = 0; x < w; x++) {
-        let h1 = g - 46 - 16 * Math.sin(x * 0.031 + 1.0) - 9 * Math.sin(x * 0.083 + 2) - 4 * Math.sin(x * 0.21);
-        ctx.fillStyle = "#2a1c38"; ctx.fillRect(x, Math.floor(h1), 1, g - Math.floor(h1));
+        let h1 = far - 40 - 16 * Math.sin(x * 0.031 + 1.0) - 9 * Math.sin(x * 0.083 + 2) - 4 * Math.sin(x * 0.21);
+        ctx.fillStyle = "#2a1c38"; ctx.fillRect(x, Math.floor(h1), 1, far - Math.floor(h1));
         ctx.fillStyle = "#3e2a4c"; ctx.fillRect(x, Math.floor(h1), 1, 1);
     }
     // 떠 있는 섬
-    drawFloatingIsland(ctx, Math.floor(w * 0.52), Math.floor(g * 0.42), 1);
-    if (w > 300) drawFloatingIsland(ctx, Math.floor(w * 0.88), Math.floor(g * 0.55), 0.6);
+    drawFloatingIsland(ctx, Math.floor(w * 0.52), Math.floor(far * 0.40), 1);
+    if (w > 300) drawFloatingIsland(ctx, Math.floor(w * 0.88), Math.floor(far * 0.52), 0.6);
     for (let x = 0; x < w; x++) {
-        let h2 = g - 22 - 9 * Math.sin(x * 0.047 + 3) - 6 * Math.sin(x * 0.12 + 1) - 3 * Math.sin(x * 0.31);
-        ctx.fillStyle = "#3a2340"; ctx.fillRect(x, Math.floor(h2), 1, g - Math.floor(h2));
+        let h2 = far - 18 - 8 * Math.sin(x * 0.047 + 3) - 5 * Math.sin(x * 0.12 + 1) - 3 * Math.sin(x * 0.31);
+        ctx.fillStyle = "#3a2340"; ctx.fillRect(x, Math.floor(h2), 1, far - Math.floor(h2));
         ctx.fillStyle = "#5a3550"; ctx.fillRect(x, Math.floor(h2), 1, 1);
     }
     // 먼 숲 실루엣
@@ -127,31 +168,53 @@ function buildBackground() {
     for (let x = 0; x < w; x += 3) {
         let th = 4 + Math.floor(srnd() * 6);
         ctx.fillStyle = "#2b2236";
-        ctx.fillRect(x, g - th, 2, th);
-        ctx.fillRect(x - 1, g - th + 2, 4, th - 2);
+        ctx.fillRect(x, far - th, 2, th);
+        ctx.fillRect(x - 1, far - th + 2, 4, th - 2);
     }
 
-    // 땅
-    ctx.fillStyle = "#3c2c22"; ctx.fillRect(0, g, w, h - g);
-    ctx.fillStyle = "#4e6b3a"; ctx.fillRect(0, g, w, 2);
-    ctx.fillStyle = "#38522c"; ctx.fillRect(0, g + 2, w, 1);
+    // ---- 땅: 대각선 깊이 띠 ----
+    ctx.fillStyle = "#3c2c22"; ctx.fillRect(0, far, w, h - far);
+    // 먼 쪽은 안개가 낀 것처럼 보랏빛을 섞는다 (디더링)
+    for (let y = far; y < far + 14; y++) {
+        let k = 1 - (y - far) / 14;
+        for (let x = 0; x < w; x++) {
+            if ((BAYER4[(y & 3) * 4 + (x & 3)] + 0.5) / 16 < k * 0.7) { ctx.fillStyle = "#3f2f3a"; ctx.fillRect(x, y, 1, 1); }
+        }
+    }
+    // 지평선의 풀
+    ctx.fillStyle = "#4e6b3a"; ctx.fillRect(0, far, w, 1);
+    ctx.fillStyle = "#38522c"; ctx.fillRect(0, far + 1, w, 1);
+    // 깊이 방향 바퀴 자국: 앞에서 뒤로 3:1 기울기
+    for (let x0 = -DEPTH_DX; x0 < w; x0 += 28) {
+        for (let y = far + 2; y < g; y++) {
+            if ((y & 1) == 1) continue;
+            let z = (g - y) / DEPTH_H;
+            ctx.fillStyle = "#33251c";
+            ctx.fillRect(Math.round(x0 + z * DEPTH_DX), y, 1, 1);
+        }
+    }
+    // 띠의 맨 앞 가장자리와 그 앞쪽 흙
+    ctx.fillStyle = "#4a382c"; ctx.fillRect(0, g, w, 1);
+    ctx.fillStyle = "#2f2219"; ctx.fillRect(0, g + 1, w, h - g - 1);
     srand(99);
     for (let k = 0; k < w * 0.9; k++) {
-        let x = Math.floor(srnd() * w), y = g + 3 + Math.floor(srnd() * (h - g - 3));
+        let x = Math.floor(srnd() * w), y = far + 3 + Math.floor(srnd() * (h - far - 3));
         ctx.fillStyle = srnd() < 0.5 ? "#4a382c" : "#2f2219";
         ctx.fillRect(x, y, 1 + Math.floor(srnd() * 2), 1);
     }
-    for (let k = 0; k < w * 0.08; k++) {
-        let x = Math.floor(srnd() * w), y = g + 5 + Math.floor(srnd() * (h - g - 7));
-        ctx.fillStyle = "#5c4a3c"; ctx.fillRect(x, y, 3, 2);
-        ctx.fillStyle = "#6e5b4a"; ctx.fillRect(x, y, 2, 1);
+    // 돌멩이 (멀수록 작게)
+    for (let k = 0; k < w * 0.07; k++) {
+        let x = Math.floor(srnd() * w), y = far + 4 + Math.floor(srnd() * (g - far - 4));
+        let big = (y > far + DEPTH_H / 2);
+        ctx.fillStyle = "#5c4a3c"; ctx.fillRect(x, y, big ? 3 : 2, big ? 2 : 1);
+        ctx.fillStyle = "#6e5b4a"; ctx.fillRect(x, y, big ? 2 : 1, 1);
     }
-    // 풀 무더기
-    for (let k = 0; k < w * 0.25; k++) {
-        let x = Math.floor(srnd() * w);
+    // 풀 무더기 (띠 전체에 흩어짐)
+    for (let k = 0; k < w * 0.22; k++) {
+        let x = Math.floor(srnd() * w), y = far + 3 + Math.floor(srnd() * (g - far - 2));
         ctx.fillStyle = srnd() < 0.5 ? "#5e8446" : "#4e6b3a";
-        ctx.fillRect(x, g - 1, 1, 1);
-        if (srnd() < 0.4) ctx.fillRect(x + 1, g - 2, 1, 2);
+        ctx.fillRect(x, y - 1, 1, 1);
+        if (srnd() < 0.4) ctx.fillRect(x + 1, y - 2, 1, 2);
     }
 
     buildPortal();
@@ -182,13 +245,14 @@ function drawFloatingIsland(ctx, cx, cy, s) {
     ctx.fillStyle = "#6a8a5a"; ctx.fillRect(cx - Math.floor(w / 2) + 1, cy, w - 2, 1);
     ctx.fillStyle = "#7fb7c8";
     ctx.fillRect(cx + Math.floor(w / 4), cy + 2, 1, hgt + 6);
-    // 첨탑마다 작은 등불을 켠 부유 도시
-    for (let [x, height] of [[-7, 4], [-3, 9], [0, 15], [4, 6], [7, 10]]) {
-        let tx = cx + Math.round(x * s), h = Math.round(height * s);
-        ctx.fillStyle = "#241c39"; ctx.fillRect(tx - 1, cy - h, 3, h);
-        ctx.fillStyle = "#593555"; ctx.fillRect(tx - 1, cy - h, 1, h);
-        ctx.fillRect(tx, cy - h - 3, 1, 4);
-        ctx.fillStyle = "#f5ac80"; ctx.fillRect(tx, cy - h + 1, 1, 2);
+    // 첨탑마다 작은 등불을 켠 부유 도시. TOWERS[i] = [가로 위치, 높이]
+    const TOWERS = [[-7, 4], [-3, 9], [0, 15], [4, 6], [7, 10]];
+    for (let i = 0; i < TOWERS.length; i++) {
+        let tx = cx + Math.round(TOWERS[i][0] * s), th = Math.round(TOWERS[i][1] * s);
+        ctx.fillStyle = "#241c39"; ctx.fillRect(tx - 1, cy - th, 3, th);
+        ctx.fillStyle = "#593555"; ctx.fillRect(tx - 1, cy - th, 1, th);
+        ctx.fillRect(tx, cy - th - 3, 1, 4);
+        ctx.fillStyle = "#f5ac80"; ctx.fillRect(tx, cy - th + 1, 1, 2);
     }
     ctx.fillStyle = "#80f8dc"; ctx.fillRect(cx, cy - Math.round(15 * s) - 4, 1, 2);
 }
@@ -236,88 +300,133 @@ function buildPortal() {
     }
 }
 
-// ---------- 요새 ----------
+// ---------- 요새: 앞면 + 옆면 + 지붕, 세 면이 보이는 기울인 상자 ----------
 function buildFortress(floors) {
-    const totalH = FOUND_H + floors * FLOOR_H + 22;
-    const W = FLOOR_W + 16;
+    const bodyH = FOUND_H + floors * FLOOR_H;
+    const H = bodyH + DEPTH_H + 28;                 // 지붕 위 굴뚝·깃대 자리 포함
+    const W = FRONT_X1 + DEPTH_DX + 6;
     fortCanvas = document.createElement("canvas");
-    fortCanvas.width = W; fortCanvas.height = totalH;
+    fortCanvas.width = W; fortCanvas.height = H;
     const ctx = fortCanvas.getContext("2d");
-    const base = totalH;                  // 맨 아래 y
+    const base = H;                                  // 앞면 바닥 y
+    const roofY = base - bodyH;                      // 앞면 꼭대기 y
+    const FW = FRONT_X1 - FRONT_X0;                  // 앞면 너비
     function R(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }
 
-    // 기초부: 돌벽
-    let fy = base - FOUND_H;
-    R(0, fy, FLOOR_W + 8, FOUND_H, "#585064");
-    for (let row = 0; row < 4; row++) {
-        let y = fy + row * 4;
-        R(0, y, FLOOR_W + 8, 1, "#3d3646");
-        for (let x = (row % 2) * 4; x < FLOOR_W + 8; x += 8) R(x, y, 1, 4, "#3d3646");
-    }
-    R(0, fy, FLOOR_W + 8, 1, "#7a7088");
-    // 정문
-    R(8, fy + 3, 10, FOUND_H - 3, "#1c1420");
-    R(9, fy + 2, 8, 1, "#1c1420");
-    for (let x = 10; x < 18; x += 2) R(x, fy + 4, 1, FOUND_H - 4, "#4a4250");
-    // 에테르 코어 창 자리 (빛은 매 프레임 그림)
-    R(38, fy + 3, 9, 8, "#2a2234");
-    R(37, fy + 2, 11, 1, "#c9a227"); R(37, fy + 11, 11, 1, "#8d7019");
-
-    // 구리 배관
-    let pipeTop = base - FOUND_H - FLOOR_H * floors - 4;
-    R(1, pipeTop, 2, base - pipeTop - 2, "#b87333");
-    R(1, pipeTop, 1, base - pipeTop - 2, "#d9935a");
-    for (let y = pipeTop + 8; y < base - 4; y += 12) R(0, y, 4, 2, "#8a5524");
-
-    // 지붕: 성가퀴, 굴뚝
-    let roof = base - FOUND_H - FLOOR_H * floors;
-    for (let x = 3; x < FLOOR_W + 6; x += 7) {
-        R(x, roof - 5, 5, 5, "#585064");
-        R(x, roof - 5, 5, 1, "#7a7088");
-        R(x + 4, roof - 5, 1, 5, "#3d3646");
-    }
-    R(10, roof - 16, 6, 11, "#3a3d48"); R(10, roof - 17, 6, 2, "#c9a227"); R(11, roof - 16, 1, 11, "#5d6270");
-    R(42, roof - 13, 5, 8, "#3a3d48"); R(42, roof - 14, 5, 2, "#c9a227"); R(43, roof - 13, 1, 8, "#5d6270");
-    // 깃대
-    R(29, roof - 21, 1, 16, "#8b909d");
-    R(29, roof - 22, 1, 1, "#c9a227");
-    // 황동 기둥과 보강판. 발코니 중앙은 영웅이 잘 보이도록 어둡게 처리한다.
-    for (let i = 0; i < floors; i++) {
-        let y = base - FOUND_H - FLOOR_H * (i + 1);
-        R(4, y, FLOOR_W, FLOOR_H, "#48485c");
-        R(56, y + 4, 1, 9, "#2b2d35"); R(56, y + 17, 1, 9, "#2b2d35");
-        R(3, y, 54, 1, "#ffe1a1"); R(4, y + 1, 52, 1, "#b67343");
-        R(4, y + 2, 52, 1, "#492736"); R(4, y + 3, 52, 1, "#30223a");
-        R(6, y + 4, 9, 22, "#343049"); R(46, y + 4, 8, 22, "#2b283f");
-        for (let x of [4, 15, 44, 53]) {
-            R(x, y + 4, 2, 24, "#713a35"); R(x, y + 4, 1, 24, "#d28148");
-            for (let dy of [3, 6, 22, 26]) {
-                R(x - 1, y + dy, 4, 2, "#562d32"); R(x - 1, y + dy, 4, 1, "#edb568");
+    // 1) 옆면: 앞면 오른쪽 모서리에서 오른쪽 위로 기울어진 면. 한 칸 갈 때마다 3칸 올라간다
+    for (let i = 0; i < DEPTH_DX; i++) {
+        let up = i * 3, x = FRONT_X1 + i;
+        R(x, roofY - up, 1, bodyH, "#36334a");
+        R(x, base - up - FOUND_H, 1, FOUND_H, "#463f52");                 // 기초부 돌
+        if (i % 4 == 2) R(x, base - up - FOUND_H + 6, 1, 1, "#2e2a38");
+        for (let f = 0; f <= floors; f++) {                                // 층 경계 황동 띠
+            let yb = base - FOUND_H - FLOOR_H * f - up;
+            R(x, yb, 1, 1, f == 0 ? "#8c4d3b" : "#c98a4e");
+            R(x, yb + 1, 1, 1, "#4a2c36");
+            if (f < floors && i % 4 == 1) {                                 // 리벳
+                R(x, yb - 4, 1, 1, "#6e6884");
+                R(x, yb - FLOOR_H + 5, 1, 1, "#6e6884");
             }
         }
-        R(18, y + 4, 26, 23, "#1c1427");
+        R(x, roofY - up, 1, 1, "#8d84a0");                                 // 옆면 윗모서리
+    }
+    // 앞면과 옆면이 만나는 모서리의 그늘
+    R(FRONT_X1, roofY, 1, bodyH, "#25222f");
+
+    // 2) 지붕(윗면): 앞쪽 모서리에서 뒤로 갈수록 오른쪽으로 밀리는 평행사변형
+    for (let k = 1; k <= DEPTH_H; k++) {
+        let off = Math.floor(k / 3);
+        R(FRONT_X0 + off, roofY - k, FW, 1, (k % 6 == 0) ? "#4f4862" : "#5c5472");
+        R(FRONT_X0 + off, roofY - k, 1, 1, "#6a6282");
+    }
+    // 뒤쪽 난간
+    R(FRONT_X0 + DEPTH_DX, roofY - DEPTH_H - 3, FW, 3, "#433c52");
+    R(FRONT_X0 + DEPTH_DX, roofY - DEPTH_H - 3, FW, 1, "#7a7088");
+
+    // 3) 굴뚝 (지붕 위, 깊이 0.5)
+    for (let i = 0; i < CHIMNEYS.length; i++) {
+        let lx = CHIMNEYS[i][0], z = CHIMNEYS[i][1], ch = CHIMNEYS[i][2];
+        let cx = lx + Math.round(z * DEPTH_DX), cy = roofY - Math.round(z * DEPTH_H);
+        R(cx, cy - ch, 6, ch, "#3a3d48");
+        R(cx + 1, cy - ch, 1, ch, "#5d6270");
+        R(cx - 1, cy - ch - 1, 8, 2, "#c9a227");
+        R(cx - 1, cy - ch - 1, 8, 1, "#ffdc8b");
+        R(cx, cy - ch + 4, 6, 1, "#a95639");
+        R(cx, cy - 1, 6, 1, "#25222f");
+    }
+    // 깃대 (깃발은 매 프레임 그림)
+    let fx = FLAG_AT[0] + Math.round(FLAG_AT[1] * DEPTH_DX), fyb = roofY - Math.round(FLAG_AT[1] * DEPTH_H);
+    R(fx, fyb - 18, 1, 18, "#8b909d");
+    R(fx, fyb - 19, 1, 1, "#c9a227");
+
+    // 4) 옆면 쪽 성가퀴 (기울기를 따라)
+    for (let j = 1; j < DEPTH_DX; j += 4) {
+        let x = FRONT_X1 - 2 + j, y = roofY - j * 3 - 4;
+        R(x, y, 3, 4, "#4f4860"); R(x, y, 3, 1, "#7a7088"); R(x + 2, y, 1, 4, "#2e2a38");
+    }
+
+    // 5) 앞면: 기초부
+    let fy = base - FOUND_H;
+    R(FRONT_X0, fy, FW, FOUND_H, "#585064");
+    for (let row = 0; row < 4; row++) {
+        let y = fy + row * 4;
+        R(FRONT_X0, y, FW, 1, "#3d3646");
+        for (let x = FRONT_X0 + (row % 2) * 4; x < FRONT_X1; x += 8) R(x, y, 1, 4, "#3d3646");
+    }
+    R(FRONT_X0, fy, FW, 2, "#8c4d3b"); R(FRONT_X0, fy, FW, 1, "#ffca77");
+    R(8, fy + 3, 10, FOUND_H - 3, "#1c1420");                   // 정문
+    R(9, fy + 2, 8, 1, "#1c1420");
+    for (let x = 10; x < 18; x += 2) R(x, fy + 4, 1, FOUND_H - 4, "#4a4250");
+    R(23, fy + 4, 13, 7, "#261d33");                            // 통풍구
+    for (let x = 24; x < 36; x += 3) R(x, fy + 5, 1, 5, "#d37a45");
+    R(38, fy + 3, 9, 8, "#2a2234");                             // 에테르 코어 창 자리 (빛은 매 프레임 그림)
+    R(37, fy + 2, 11, 1, "#c9a227"); R(37, fy + 11, 11, 1, "#8d7019");
+    R(FRONT_X0, fy + 12, FW, 2, "#332539");
+
+    // 6) 앞면: 층마다 황동 기둥, 영웅 발코니, 계기창
+    const PILLARS = [4, 15, 44, 53];
+    const BOLTS = [3, 6, 22, 26];
+    const GAUGES = [8, 48];
+    for (let i = 0; i < floors; i++) {
+        let y = base - FOUND_H - FLOOR_H * (i + 1);
+        R(FRONT_X0, y, FW, FLOOR_H, "#48485c");
+        R(FRONT_X0 - 1, y, FW + 1, 1, "#ffe1a1"); R(FRONT_X0, y + 1, FW, 1, "#b67343");
+        R(FRONT_X0, y + 2, FW, 1, "#492736"); R(FRONT_X0, y + 3, FW, 1, "#30223a");
+        R(6, y + 4, 9, 22, "#343049"); R(46, y + 4, 8, 22, "#2b283f");
+        for (let p = 0; p < PILLARS.length; p++) {
+            let x = PILLARS[p];
+            R(x, y + 4, 2, 24, "#713a35"); R(x, y + 4, 1, 24, "#d28148");
+            for (let b = 0; b < BOLTS.length; b++) {
+                R(x - 1, y + BOLTS[b], 4, 2, "#562d32"); R(x - 1, y + BOLTS[b], 4, 1, "#edb568");
+            }
+        }
+        R(18, y + 4, 26, 23, "#1c1427");                        // 발코니 안쪽 (영웅이 잘 보이게 어둡게)
         R(19, y + 8, 24, 17, "#302034");
         R(20, y + 12, 22, 13, "#3c2437");
         R(18, y + 27, 26, 1, "#efb665"); R(17, y + 28, 28, 2, "#754137");
-        for (let x of [8, 48]) {
+        for (let g = 0; g < GAUGES.length; g++) {
+            let x = GAUGES[g];
             R(x, y + 7, 5, 9, "#151327"); R(x, y + 6, 5, 1, "#d99154");
             R(x + 1, y + 8, 3, 6, "#23767a"); R(x + 1, y + 9, 1, 5, "#6ce3ca");
             R(x, y + 15, 5, 1, "#f2ad58");
         }
-        R(49, y + 18, 2, 9, "#ba7345"); R(50, y + 18, 1, 9, "#ffce7a");
-        R(47, y + 20, 6, 2, "#864737"); R(47, y + 20, 6, 1, "#fabc6f");
     }
-    // 굴뚝의 구리 띠와 기초부 장갑
-    for (let x of [10, 42]) {
-        let y = x == 10 ? roof - 17 : roof - 14;
-        R(x - 1, y, 8, 1, "#ffdc8b"); R(x, y + 1, 6, 1, "#a95639");
-        R(x, y + 3, 1, 5, "#b8704e"); R(x + 2, y + 3, 1, 5, "#f1b364");
-        R(x - 1, y + 6, 7, 1, "#d78344");
+    // 앞면 오른쪽 모서리 기둥 (옆면과의 경계를 또렷하게)
+    R(FRONT_X1 - 1, roofY, 1, bodyH, "#6a5a6e");
+
+    // 7) 앞쪽 성가퀴
+    for (let x = FRONT_X0; x < FRONT_X1 - 3; x += 7) {
+        R(x, roofY - 4, 5, 4, "#585064");
+        R(x, roofY - 4, 5, 1, "#7a7088");
+        R(x + 4, roofY - 4, 1, 4, "#3d3646");
     }
-    R(0, fy, 60, 2, "#8c4d3b"); R(0, fy, 60, 1, "#ffca77");
-    R(23, fy + 4, 13, 7, "#261d33");
-    for (let x = 24; x < 36; x += 3) R(x, fy + 5, 1, 5, "#d37a45");
-    R(0, fy + 12, 60, 2, "#332539");
+
+    // 8) 구리 배관 (앞면 왼쪽)
+    let pipeTop = roofY - 4;
+    R(1, pipeTop, 2, base - pipeTop - 2, "#b87333");
+    R(1, pipeTop, 1, base - pipeTop - 2, "#d9935a");
+    for (let y = pipeTop + 8; y < base - 4; y += 12) R(0, y, 4, 2, "#8a5524");
+
     fortCacheKey = "" + floors;
 }
 
@@ -405,20 +514,20 @@ function drawScene(ctx, t) {
 
     // 요새
     if (fortCacheKey != "" + S.floors) buildFortress(S.floors);
-    let fx = FORT_X, fyTop = g - fortCanvas.height;
-    ctx.drawImage(fortCanvas, fx, fyTop);
+    ctx.drawImage(fortCanvas, FORT_X, g - fortCanvas.height);
     drawFortressLive(ctx, t);
 
-    // 영웅
+    // 영웅 (앞면 발코니)
     for (let i = 0; i < HERO_ORDER.length; i++) drawHero(ctx, HERO_ORDER[i], i, t);
 
-    // 포대
+    // 포대 (옆면). 뒤쪽 칸부터 그려야 앞쪽 칸이 위에 겹친다
     for (let f = 0; f < S.floors; f++) {
-        for (let s = 0; s < SLOTS_PER_FLOOR; s++) {
+        for (let s = SLOTS_PER_FLOOR - 1; s >= 0; s--) {
             let type = S.slots[f][s];
             let m = mountPos(f, s);
             if (!type) {
-                ctx.fillStyle = "#2b2d35"; ctx.fillRect(m.x, m.y + 1, 3, 5);
+                ctx.fillStyle = "#25222f"; ctx.fillRect(m.x + 1, m.y + 1, 4, 5);
+                ctx.fillStyle = "#6e6884"; ctx.fillRect(m.x + 1, m.y + 1, 4, 1);
                 continue;
             }
             let p = turretPivot(f, s);
@@ -427,9 +536,10 @@ function drawScene(ctx, t) {
         }
     }
 
-    // 마물 (뒤에 있는 것부터)
+    // 마물: 먼 것(깊이가 큰 것)부터 그린다
     let list = B.enemies.slice();
-    list.sort(function (a, b) { return a.y - b.y; });
+    list.sort(function (a, b) { return (b.z - a.z) || (a.alt - b.alt); });
+    for (let i = 0; i < list.length; i++) drawEnemyShadow(ctx, list[i]);
     for (let i = 0; i < list.length; i++) drawEnemy(ctx, list[i], t);
 
     drawProjectiles(ctx, t);
@@ -455,7 +565,7 @@ function drawClouds(ctx, t) {
     if (!clouds) {
         clouds = [];
         srand(5);
-        for (let k = 0; k < 4; k++) clouds.push({ x: srnd() * 400, y: 18 + srnd() * 50, w: 18 + Math.floor(srnd() * 22), sp: 1.5 + srnd() * 2 });
+        for (let k = 0; k < 4; k++) clouds.push({ x: srnd() * 400, y: 18 + srnd() * 46, w: 18 + Math.floor(srnd() * 22), sp: 1.5 + srnd() * 2 });
     }
     for (let k = 0; k < clouds.length; k++) {
         let c = clouds[k];
@@ -473,7 +583,7 @@ function drawClouds(ctx, t) {
 function drawTwinkles(ctx, t) {
     srand(11);
     for (let k = 0; k < 10; k++) {
-        let x = Math.floor(srnd() * VIEW.w), y = Math.floor(srnd() * VIEW.ground * 0.45);
+        let x = Math.floor(srnd() * VIEW.w), y = Math.floor(srnd() * (VIEW.ground - DEPTH_H) * 0.45);
         let ph = srnd() * 6;
         if (Math.sin(t * 2 + ph) > 0.6) {
             ctx.fillStyle = "#e0fffb";
@@ -516,12 +626,12 @@ function drawFortressLive(ctx, t) {
     ctx.fillStyle = "#1f6d66"; ctx.fillRect(cx, cy, 9, 8);
     ctx.fillStyle = pulse > 0.5 ? "#7fe6dc" : "#4fd1c5"; ctx.fillRect(cx + 2, cy + 2, 5, 4);
     ctx.fillStyle = "#e0fffb"; ctx.fillRect(cx + 3, cy + 3, 2, 1);
-    // 층마다 둥근 창 빛
+    // 층마다 계기창 빛과 서로 반대로 도는 기어
+    const GAUGE_X = [10, 50];
     for (let i = 0; i < S.floors; i++) {
         let top = floorTop(i);
         ctx.fillStyle = (Math.sin(t * 2 + i) > 0) ? "#4fd1c5" : "#2e9a8f";
-        for (let x of [10, 50]) ctx.fillRect(FORT_X + x, top + 9, 1, 4);
-        // 서로 반대 방향으로 도는 층별 기어
+        for (let k = 0; k < GAUGE_X.length; k++) ctx.fillRect(FORT_X + GAUGE_X[k], top + 9, 1, 4);
         let gx = FORT_X + 10, gy = top + 22;
         fillCircle(ctx, gx, gy, 3, "#ab653e");
         ctx.fillStyle = "#e7a959";
@@ -532,9 +642,9 @@ function drawFortressLive(ctx, t) {
         ctx.fillStyle = "#4b2d37"; ctx.fillRect(gx - 1, gy - 1, 3, 3);
         ctx.fillStyle = "#ffdc92"; ctx.fillRect(gx, gy, 1, 1);
     }
-    // 깃발
-    let roof = floorTop(S.floors - 1);
-    let fx = FORT_X + 30, fy = roof - 21;
+    // 깃발 (지붕 뒤쪽 깃대)
+    let fp = deckScreen(FLAG_AT[0], FLAG_AT[1]);
+    let fx = fp.x + 1, fy = fp.y - 18;
     for (let k = 0; k < 10; k++) {
         let wave = Math.round(Math.sin(t * 5 - k * 0.6) * 1);
         ctx.fillStyle = (k < 2) ? "#c9a227" : "#2a7f78";
@@ -607,18 +717,25 @@ function drawHero(ctx, id, i, t) {
     }
 }
 
+// 발밑 그림자: 깊이감의 핵심. 땅 위(alt = 0) 자기 깊이 위치에 그린다
+function drawEnemyShadow(ctx, e) {
+    let x = Math.round(projX(e.x, e.z)), y = Math.round(projY(e.z, 0));
+    let sw = Math.max(4, Math.floor(e.w * (e.def.air ? 0.5 : 0.75)));
+    let sx = x + Math.floor((e.w - sw) / 2);
+    ctx.fillStyle = "#241a14";
+    ctx.fillRect(sx + 1, y, sw - 2, 1);
+    ctx.fillRect(sx, y - 1, sw, 1);
+}
+
 function drawEnemy(ctx, e, t) {
     let frames = SPR.enemy[e.type];
     let fi = Math.floor(e.anim * (e.def.boss ? 2 : 1)) % frames.length;
     let fr = frames[fi];
-    let x = Math.round(e.x), y = Math.round(e.y - fr.h);
+    let x = Math.round(projX(e.x, e.z)), y = Math.round(projY(e.z, e.alt) - fr.h);
     if (e.def.air) y += Math.round(Math.sin(t * 3 + e.id) * 1.5);
-    // 그림자
-    if (e.def.air) {
-        ctx.fillStyle = "#2a1e1a";
-        ctx.fillRect(x + 4, VIEW.ground, fr.w - 8, 1);
-    }
-    ctx.drawImage(e.flash > 0 ? fr.flash : fr.img, x, y);
+    // 먼 쪽 절반은 살짝 어둡게
+    let img = e.flash > 0 ? fr.flash : (e.z > 0.5 ? fr.dim : fr.img);
+    ctx.drawImage(img, x, y);
     // 둔화 표시
     if (e.slowT > 0) {
         ctx.fillStyle = "#7bd389";
@@ -641,7 +758,8 @@ function drawEnemy(ctx, e, t) {
 function drawProjectiles(ctx, t) {
     for (let i = 0; i < B.projectiles.length; i++) {
         let p = B.projectiles[i];
-        let x = Math.round(p.x), y = Math.round(p.y);
+        if (p.kind == "barrage" && p.delay > 0) continue;
+        let x = Math.round(p.sx), y = Math.round(p.sy);
         if (p.kind == "mortar") {
             ctx.fillStyle = "#2a2420"; ctx.fillRect(x - 1, y - 1, 3, 3);
             ctx.fillStyle = "#ffb347"; ctx.fillRect(x, y - 2, 1, 1);
@@ -704,11 +822,12 @@ function drawParticles(ctx) {
         let p = B.particles[i];
         let k = p.life / p.max;
         if (p.kind == "ring") {
+            // 땅 위 폭발 고리: 깊이 띠의 기울기만큼 납작하게
             let r = Math.round(p.size * (1 - k) + 1);
             ctx.fillStyle = p.color;
             for (let a = 0; a < 16; a++) {
                 let an = a / 16 * Math.PI * 2;
-                ctx.fillRect(Math.round(p.x + Math.cos(an) * r), Math.round(p.y + Math.sin(an) * r * 0.7), 1, 1);
+                ctx.fillRect(Math.round(p.x + Math.cos(an) * r), Math.round(p.y + Math.sin(an) * r * 0.45), 1, 1);
             }
             continue;
         }

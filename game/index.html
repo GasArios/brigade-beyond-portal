@@ -55,13 +55,14 @@ img.px { image-rendering: pixelated; }
 #fort-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: linear-gradient(#e8b84a, #b0802a); transition: width .15s; }
 #fort-fill.low { background: linear-gradient(#f07050, #b03a2a); }
 #fort-text { position: absolute; inset: 0; font-size: 10px; line-height: 12px; text-align: center; color: #1a120a; font-weight: 700; }
-#enemy-left { margin-top: 3px; font-size: 11px; color: #e8d8c0; text-shadow: 0 1px 2px #000; }
+#enemy-left { display: inline-block; margin-top: 3px; padding: 1px 6px; border-radius: 8px; background: rgba(12,9,20,.72); font-size: 11px; color: #e8d8c0; }
+#enemy-left:empty { display: none; }
 #hud-btns { position: absolute; right: 6px; top: 6px; display: flex; gap: 5px; }
 .hbtn { min-width: 38px; height: 30px; padding: 0 8px; border-radius: 6px; background: rgba(21,17,35,.91);
   border: 1px solid #6a5436; font-size: 12px; color: var(--text); }
 .hbtn.on { border-color: var(--teal); color: var(--teal); }
 #bossbar { margin-top: 6px; pointer-events: none; }
-#boss-name { font-size: 11px; color: #ffb3a0; text-shadow: 0 1px 2px #000; font-weight: 700; }
+#boss-name { display: inline-block; padding: 1px 6px; border-radius: 8px; background: rgba(12,9,20,.72); font-size: 11px; color: #ffb3a0; font-weight: 700; }
 #boss-track { height: 7px; margin-top: 2px; background: #2a1010; border: 1px solid #7a2a2a; border-radius: 3px; overflow: hidden; }
 #boss-fill { height: 100%; background: linear-gradient(#ff6a4a, #a82a1a); width: 100%; }
 #banner { position: absolute; left: 0; right: 0; top: 36%; text-align: center; pointer-events: none;
@@ -111,6 +112,7 @@ img.px { image-rendering: pixelated; }
 .slot.filled { border-style: solid; border-color: var(--line); }
 .slot img { width: 24px; height: 21px; }
 .slot .sl { color: var(--teal); font-size: 11px; }
+.slot .sp { display: inline-block; min-width: 18px; padding: 0 3px; margin-right: 2px; border-radius: 4px; background: #3a2c3c; color: var(--muted); font-size: 10.5px; text-align: center; }
 .hchip { width: 36px; height: 36px; border-radius: 6px; border: 1px solid var(--line); background: #211931; overflow: hidden; flex-shrink: 0; }
 .portrait { display: block; object-fit: cover; object-position: 50% 20%; }
 .portrait.custom { object-position: center; }

@@ -5,6 +5,14 @@
 //  B : 전투 상태 (지금 화면에 있는 적, 탄환, 이펙트 등. 저장 안 함)
 //
 //  웨이브 흐름: prep(준비) → fight(전투) → cleared(성공) 또는 failed(실패) → 다음 prep
+//
+//  [좌표]
+//  마물과 포대는 '세계 좌표'로 계산한다.
+//    x   : 가로 위치 (요새에서 멀어질수록 큼)
+//    z   : 깊이 (0 = 가장 앞, 1 = 가장 뒤)
+//    alt : 땅에서의 높이 (지상 마물은 0)
+//  화면에 그릴 때만 render.js 의 projX / projY 로 바꾼다.
+//  이펙트(파티클, 선)와 날아가는 탄환의 모양은 화면 좌표(sx, sy)로 다룬다.
 // ================================================================
 
 let S = null;
@@ -12,11 +20,13 @@ let B = null;
 
 const ENGAGE_X = 300;      // 이보다 멀리 있는 적은 빠르게 다가온다 (화면 폭과 상관없이 난이도 유지)
 const MAX_PARTICLES = 700;
+const LANE_HALF = 0.17;    // 마도 야포가 관통하는 줄의 폭 (깊이 기준, 앞뒤로)
 
 function initBattle() {
     B = {
         phase: "prep", timer: 1.5, startRequested: false,
         enemies: [], spawnQueue: [], spawnTimer: 0, spawnInterval: 0.8,
+        packZ: 0.5, packLeft: 0,
         projectiles: [], particles: [], lines: [], texts: [],
         fortHp: 1, fortMax: 1,
         shake: 0, overdriveT: 0,
@@ -47,6 +57,7 @@ function prepareWave() {
     B.waveTime = 0;
     B.goldThisWave = 0;
     B.overdriveT = 0;
+    B.packLeft = 0;
     buildSpawnQueue(S.wave);
 }
 
@@ -86,6 +97,16 @@ function buildSpawnQueue(w) {
     B.spawnTimer = 0.3;
 }
 
+// 지상 마물은 3~6마리씩 비슷한 깊이로 몰려온다 (무리 느낌 + 범위 공격의 재미)
+function nextSpawnZ() {
+    if (B.packLeft <= 0) {
+        B.packZ = rand(0.12, 0.88);
+        B.packLeft = randInt(3, 6);
+    }
+    B.packLeft--;
+    return clamp(B.packZ + rand(-0.12, 0.12), 0.03, 0.97);
+}
+
 function spawnEnemy(u) {
     const def = ENEMIES[u.type];
     const fr = SPR.enemy[u.type][0];
@@ -94,7 +115,7 @@ function spawnEnemy(u) {
         id: B.nextId++, type: u.type, def: def, squad: u.squad,
         w: fr.w, h: fr.h,
         x: Math.max(VIEW.w + 6, ENGAGE_X + 10) + rand(0, 20),
-        y: 0,
+        z: 0.5, alt: 0,
         maxHp: def.hp * waveHpMult(w) * u.squad,
         speed: def.speed * rand(0.9, 1.1),
         anim: rand(0, 2), flash: 0, flashCd: 0, slowT: 0, slowAmt: 0,
@@ -103,10 +124,11 @@ function spawnEnemy(u) {
     };
     e.hp = e.maxHp;
     if (def.air) {
-        e.y = VIEW.ground - (def.boss ? rand(62, 72) : rand(48, 88));
+        e.z = def.boss ? 0.5 : rand(0.1, 0.9);
+        e.alt = def.boss ? rand(50, 58) : rand(38, 70);
         e.stopX = FORT_RIGHT + (def.ranged || 20) * rand(0.75, 1.0);
     } else {
-        e.y = VIEW.ground + 1 + randInt(0, 3);
+        e.z = nextSpawnZ();
         e.stopX = FORT_RIGHT + 2 + rand(0, 10);
     }
     B.enemies.push(e);
@@ -116,6 +138,18 @@ function spawnEnemy(u) {
         if (typeof onBossSpawn == "function") onBossSpawn(e);
     }
 }
+
+// ---------- 좌표 도우미 ----------
+// 화면에서 마물의 가운데 (이펙트를 그릴 자리)
+function enemyCenter(e) {
+    return { x: projX(e.x, e.z) + e.w / 2, y: projY(e.z, e.alt) - e.h / 2 };
+}
+// 세계 좌표에서의 거리 제곱. 깊이 차이는 DEPTH_WORLD 를 곱해 실제 거리로 바꾼다
+function worldDist2(ax, az, aalt, bx, bz, balt) {
+    let dx = ax - bx, dz = (az - bz) * DEPTH_WORLD, da = aalt - balt;
+    return dx * dx + dz * dz + da * da;
+}
+function enemyWorldCenter(e) { return { x: e.x + e.w / 2, z: e.z, alt: e.alt + e.h / 2 }; }
 
 // ---------- 능력치 계산 ----------
 function computeBonuses() {
@@ -199,8 +233,6 @@ function updateSpawning(dt) {
     }
 }
 
-function enemyCenter(e) { return { x: e.x + e.w / 2, y: e.y - e.h / 2 }; }
-
 function updateEnemies(dt) {
     const w = S.wave;
     for (let i = 0; i < B.enemies.length; i++) {
@@ -225,18 +257,22 @@ function updateEnemies(dt) {
                 if (e.atkT <= 0) {
                     e.atkT = e.def.boss ? 2.2 : 1.8;
                     let c = enemyCenter(e);
-                    let tx = FORT_X + 40 + rand(-6, 10), ty = VIEW.ground - rand(10, 20 + S.floors * 20);
-                    let d = Math.hypot(tx - c.x, ty - c.y);
+                    // 요새 옆면의 같은 깊이 지점을 노린다
+                    let tx = projX(FORT_X + FRONT_X1 - 3, e.z);
+                    let ty = projY(e.z, rand(10, FOUND_H + S.floors * FLOOR_H - 6));
+                    let sx0 = c.x - e.w / 2 + 2;
+                    let d = Math.hypot(tx - sx0, ty - c.y);
                     let sp = e.def.boss ? 130 : 160;
-                    B.projectiles.push({ kind: "fireball", x: c.x - e.w / 2 + 2, y: c.y, vx: (tx - c.x) / d * sp, vy: (ty - c.y) / d * sp,
-                                         dmg: dps * e.atkT, big: !!e.def.boss, life: 4 });
+                    B.projectiles.push({ kind: "fireball", sx: sx0, sy: c.y, vx: (tx - sx0) / d * sp, vy: (ty - c.y) / d * sp,
+                                         tx: tx, dmg: dps * e.atkT, big: !!e.def.boss, life: 4 });
                 }
             } else {
                 B.fortHp -= dps * dt;
                 e.atkT -= dt;
                 if (e.atkT <= 0) {
                     e.atkT = rand(0.5, 0.9);
-                    addParticle(FORT_RIGHT + rand(-2, 1), e.y - rand(2, e.h - 2), rand(-30, -10), rand(-30, 0), 0.25, "#ffd27a", 1, 80, "spark");
+                    let sx = projX(FORT_RIGHT - 1, e.z), sy = projY(e.z, rand(2, e.h - 2));
+                    addParticle(sx, sy, rand(-30, -10), rand(-30, 0), 0.25, "#ffd27a", 1, 80, "spark");
                 }
             }
         }
@@ -245,33 +281,37 @@ function updateEnemies(dt) {
             e.healT -= dt;
             if (e.healT <= 0) {
                 e.healT = 2.0;
-                let c = enemyCenter(e);
+                let wc = enemyWorldCenter(e);
+                let r2 = e.def.aura * e.def.aura;
                 for (let k = 0; k < B.enemies.length; k++) {
                     let o = B.enemies[k];
                     if (o == e || o.def.boss) continue;
-                    let oc = enemyCenter(o);
-                    if (Math.abs(oc.x - c.x) < e.def.aura && Math.abs(oc.y - c.y) < e.def.aura) {
+                    let oc = enemyWorldCenter(o);
+                    if (worldDist2(oc.x, oc.z, 0, wc.x, wc.z, 0) < r2) {
                         o.hp = Math.min(o.maxHp, o.hp + o.maxHp * e.def.heal);
-                        addParticle(oc.x, oc.y - o.h / 2, 0, -18, 0.5, "#c77dff", 1, 0, "spark");
+                        let sc = enemyCenter(o);
+                        addParticle(sc.x, sc.y - o.h / 2, 0, -18, 0.5, "#c77dff", 1, 0, "spark");
                     }
                 }
-                addParticle(c.x, c.y, 0, 0, 0.4, "#c77dff", e.def.aura * 0.5, 0, "ring");
+                let gc = { x: projX(e.x + e.w / 2, e.z), y: projY(e.z, 0) };
+                addParticle(gc.x, gc.y, 0, 0, 0.4, "#c77dff", e.def.aura * 0.5, 0, "ring");
             }
         }
     }
 }
 
 // ---------- 표적 찾기 ----------
-function findTarget(px, py, range, airOK, groundOK) {
+// (px, pz, palt) 세계 좌표에서 사거리 안의 적 중 요새에 가장 가까운 적
+function findTarget(px, pz, palt, range, airOK, groundOK) {
     let best = null, bestX = 1e9;
+    let r2 = range * range;
     for (let i = 0; i < B.enemies.length; i++) {
         let e = B.enemies[i];
         if (e.hp <= 0) continue;
         if (e.def.air && !airOK) continue;
         if (!e.def.air && !groundOK) continue;
-        let c = enemyCenter(e);
-        let dx = c.x - px, dy = c.y - py;
-        if (dx * dx + dy * dy > range * range) continue;
+        let c = enemyWorldCenter(e);
+        if (worldDist2(c.x, c.z, c.alt, px, pz, palt) > r2) continue;
         if (e.x < bestX) { bestX = e.x; best = e; }
     }
     return best;
@@ -284,7 +324,10 @@ function dealDamage(e, dmg, pierce, showText, color) {
     e.hp -= eff;
     // 피격 번쩍임은 잠깐만 (연사에 맞아도 계속 하얗게 보이지 않게)
     if (e.flashCd <= 0) { e.flash = 0.05; e.flashCd = 0.22; }
-    if (showText) addText(e.x + e.w / 2 + rand(-3, 3), e.y - e.h - 4, shortNum(eff), color || "#fff3c4");
+    if (showText) {
+        let c = enemyCenter(e);
+        addText(c.x + rand(-3, 3), c.y - e.h / 2 - 4, shortNum(eff), color || "#fff3c4");
+    }
     if (e.hp <= 0) killEnemy(e);
 }
 
@@ -297,7 +340,8 @@ function killEnemy(e) {
     let c = enemyCenter(e);
     let col = (e.type == "beast") ? "#6d4c8c" : (e.type == "armored") ? "#8ea4b3" : (e.type == "troll") ? "#6f8f5a"
             : (e.type == "shaman") ? "#c77dff" : "#8a3b2e";
-    for (let k = 0; k < 8; k++) addParticle(c.x, c.y, rand(-40, 40), rand(-60, -10), rand(0.3, 0.6), col, 1, 160, "debris");
+    let floorY = projY(e.z, 0);
+    for (let k = 0; k < 8; k++) addParticle(c.x, c.y, rand(-40, 40), rand(-60, -10), rand(0.3, 0.6), col, 1, 160, "debris", null, floorY);
     for (let k = 0; k < 4; k++) addParticle(c.x + rand(-4, 4), c.y + rand(-3, 3), rand(-8, 8), rand(-14, -4), rand(0.5, 0.9), "#6a5a6a", 2, 0, "smoke");
     addParticle(c.x, c.y - 4, rand(-10, 10), -40, 0.7, "#ffd23a", 1, 60, "spark");
     if (e.def.boss) {
@@ -313,14 +357,14 @@ function killEnemy(e) {
     if (idx >= 0) B.enemies.splice(idx, 1);
 }
 
-function splashDamage(x, y, radius, dmg, airToo, pierce, slow) {
+// 범위 피해: (wx, wz) 세계 좌표 땅 위 한 점 기준. airToo 면 공중 적도 (높이는 무시)
+function splashDamage(wx, wz, radius, dmg, airToo, pierce, slow) {
     for (let i = B.enemies.length - 1; i >= 0; i--) {
         let e = B.enemies[i];
         if (e.def.air && !airToo) continue;
-        let c = enemyCenter(e);
-        let dx = c.x - x, dy = (c.y - y) * 0.7;
+        let c = enemyWorldCenter(e);
         let r = radius + e.w * 0.3;
-        if (dx * dx + dy * dy <= r * r) {
+        if (worldDist2(c.x, c.z, 0, wx, wz, 0) <= r * r) {
             if (slow) { e.slowT = 2.5; e.slowAmt = slow; }
             dealDamage(e, dmg, pierce, true, slow ? "#b8f5c4" : "#ffcf8a");
         }
@@ -337,7 +381,8 @@ function updateTurrets(dt) {
             if (!type || S.turretLv[type] <= 0) continue;
             const T = TURRETS[type];
             let p = turretPivot(f, s);
-            let target = findTarget(p.x, p.y, T.range, T.air, true);
+            let tw = turretWorld(f, s);
+            let target = findTarget(tw.x, tw.z, tw.alt, T.range, T.air, true);
             if (target) {
                 let c = enemyCenter(target);
                 let want = Math.atan2(c.y - p.y, c.x - p.x);
@@ -348,12 +393,12 @@ function updateTurrets(dt) {
             st.cd -= dt;
             if (st.cd > 0 || !target) continue;
             st.cd = 1 / turretRate(type, f);
-            fireTurret(type, f, s, st, p, target);
+            fireTurret(type, f, s, st, p, tw, target);
         }
     }
 }
 
-function fireTurret(type, f, s, st, p, target) {
+function fireTurret(type, f, s, st, p, tw, target) {
     let dmg = turretDamage(type, f);
     let c = enemyCenter(target);
     let mx = p.x + Math.cos(st.angle) * 9, my = p.y + Math.sin(st.angle) * 9;
@@ -367,13 +412,15 @@ function fireTurret(type, f, s, st, p, target) {
         st.recoil = 0.3;
     } else if (type == "mortar") {
         let lead = target.def.air ? 0 : target.speed * 1.0;
-        launchArc("mortar", p.x + 3, p.y - 6, Math.max(FORT_RIGHT + 6, c.x - lead), VIEW.ground - 3, 1.0, dmg, TURRETS.mortar.splash);
+        let wx = Math.max(FORT_RIGHT + 6, target.x + target.w / 2 - lead);
+        launchArc("mortar", p.x + 3, p.y - 6, wx, target.z, 1.0, dmg, TURRETS.mortar.splash, 0);
         for (let k = 0; k < 4; k++) addParticle(p.x + 3, p.y - 7, rand(-10, 10), rand(-30, -10), 0.5, "#8a8090", 2, 0, "smoke");
         addParticle(p.x + 3, p.y - 7, 0, 0, 0.06, "#ffb347", 2, 0, "flash");
         st.recoil = 0.5;
     } else if (type == "fieldgun") {
-        let y = Math.min(VIEW.ground - 4, c.y);
-        B.projectiles.push({ kind: "shell", x: mx, y: my, vx: 430, vy: (y - my) * 4, ty: y, dmg: dmg, hit: {}, maxX: p.x + TURRETS.fieldgun.range + 30 });
+        // 표적이 있는 '줄'(깊이)을 따라 관통하는 포탄
+        B.projectiles.push({ kind: "shell", x: tw.x + 9, x0: tw.x + 9, z0: tw.z, zt: target.z, z: tw.z,
+                             alt0: tw.alt, alt: tw.alt, dmg: dmg, hit: {}, maxX: tw.x + TURRETS.fieldgun.range + 30, sx: mx, sy: my });
         addParticle(mx, my, 0, 0, 0.08, "#e0fffb", 3, 0, "flash");
         for (let k = 0; k < 5; k++) addParticle(mx, my, rand(10, 40), rand(-15, 15), 0.4, "#9aa6b2", 2, 0, "smoke");
         B.shake = Math.max(B.shake, 1.2);
@@ -390,13 +437,14 @@ function fireTurret(type, f, s, st, p, target) {
             hitIds[cur.id] = true;
             dealDamage(cur, dmg * mult, false, k == 0, "#7fe6dc");
             px = cc.x; py = cc.y; mult *= 0.85;
-            // 다음 표적: 가장 가까운 다른 적
-            let next = null, bd = 48 * 48;
+            // 다음 표적: 세계 좌표로 가장 가까운 다른 적
+            let wc = enemyWorldCenter(cur);
+            let next = null, bd = 50 * 50;
             for (let i = 0; i < B.enemies.length; i++) {
                 let o = B.enemies[i];
                 if (hitIds[o.id] || o.hp <= 0) continue;
-                let oc = enemyCenter(o);
-                let d = (oc.x - px) * (oc.x - px) + (oc.y - py) * (oc.y - py);
+                let oc = enemyWorldCenter(o);
+                let d = worldDist2(oc.x, oc.z, oc.alt, wc.x, wc.z, wc.alt);
                 if (d < bd) { bd = d; next = o; }
             }
             cur = next;
@@ -405,12 +453,14 @@ function fireTurret(type, f, s, st, p, target) {
     }
 }
 
-// 포물선 탄 (박격포, 플라스크)
-function launchArc(kind, x, y, tx, ty, T, dmg, splash, slow) {
+// 포물선 탄 (박격포, 플라스크). 화면에서 (sx, sy) 에서 출발해 세계 좌표 (wx, wz) 땅에 떨어진다
+// alt 를 주면 그 높이(공중 적)에서 터진다
+function launchArc(kind, sx, sy, wx, wz, T, dmg, splash, slow, alt) {
     const g = 260;
+    let tx = projX(wx, wz), ty = projY(wz, alt || 3);
     B.projectiles.push({
-        kind: kind, x: x, y: y, vx: (tx - x) / T, vy: (ty - y - 0.5 * g * T * T) / T, g: g,
-        life: T, dmg: dmg, splash: splash, slow: slow || 0
+        kind: kind, sx: sx, sy: sy, vx: (tx - sx) / T, vy: (ty - sy - 0.5 * g * T * T) / T, g: g,
+        life: T, wx: wx, wz: wz, dmg: dmg, splash: splash, slow: slow || 0
     });
 }
 
@@ -427,13 +477,14 @@ function updateHeroes(dt) {
         B.heroCd[id] -= dt;
         if (B.heroCd[id] > 0) continue;
         let p = heroPos(hs.floor);
-        let hx = p.x + 14, hy = p.y - 12;
+        let hx = p.x + 14, hy = p.y - 12;                       // 화면 위치 (발코니)
+        let hwx = hx, hwz = 0.05, hwalt = VIEW.ground - hy;      // 세계 위치 (앞면이라 깊이 0 근처)
         const A = H.attack;
-        let target = findTarget(hx, hy, A.range, true, true);
+        let target = findTarget(hwx, hwz, hwalt, A.range, true, true);
         if (!target) continue;
         B.heroCd[id] = 1 / A.rate;
         B.heroAtkAnim[id] = 0.18;
-        let dmg = A.damage * heroAttackMult(hs.lv) * waveHpMult(Math.max(1, S.wave - 2)) ** 0.5;
+        let dmg = A.damage * heroAttackMult(hs.lv) * Math.pow(waveHpMult(Math.max(1, S.wave - 2)), 0.5);
         let c = enemyCenter(target);
         if (A.kind == "bolt") {
             addLine(hx, hy, c.x, c.y, "#ffd27a", 0.06);
@@ -443,7 +494,9 @@ function updateHeroes(dt) {
             addParticle(hx + 2, hy, 0, 0, 0.06, "#fff3c4", 2, 0, "flash");
             dealDamage(target, dmg, true, true, "#ffffff");
         } else if (A.kind == "flask") {
-            launchArc("flask", hx, hy - 2, c.x - (target.def.air ? 0 : target.speed * 0.8), target.def.air ? c.y : VIEW.ground - 3, 0.8, dmg, A.splash, A.slow);
+            let lead = target.def.air ? 0 : target.speed * 0.8;
+            let alt = target.def.air ? target.alt + target.h / 2 : 3;
+            launchArc("flask", hx, hy - 2, target.x + target.w / 2 - lead, target.z, 0.8, dmg, A.splash, A.slow, alt);
         }
     }
 }
@@ -455,53 +508,61 @@ function updateProjectiles(dt) {
         let remove = false;
         if (p.kind == "mortar" || p.kind == "flask") {
             p.vy += p.g * dt;
-            p.x += p.vx * dt; p.y += p.vy * dt;
+            p.sx += p.vx * dt; p.sy += p.vy * dt;
             p.life -= dt;
-            if (p.kind == "mortar" && Math.random() < 0.6) addParticle(p.x, p.y, 0, -5, 0.3, "#7a7080", 1, 0, "smoke");
+            if (p.kind == "mortar" && Math.random() < 0.6) addParticle(p.sx, p.sy, 0, -5, 0.3, "#7a7080", 1, 0, "smoke");
             if (p.life <= 0) {
                 remove = true;
                 if (p.kind == "mortar") {
-                    explosion(p.x, p.y, p.splash, 0);
-                    splashDamage(p.x, p.y, p.splash, p.dmg, false, false, 0);
+                    explosion(p.sx, p.sy, p.splash, 0);
+                    splashDamage(p.wx, p.wz, p.splash, p.dmg, false, false, 0);
                     B.shake = Math.max(B.shake, 0.8);
                 } else {
-                    for (let k = 0; k < 10; k++) addParticle(p.x + rand(-p.splash, p.splash) * 0.6, p.y - rand(0, 6), rand(-6, 6), rand(-12, -2), rand(0.5, 1.0), "#7bd389", 2, 0, "smoke");
-                    addParticle(p.x, p.y, 0, 0, 0.3, "#b8f5c4", p.splash, 0, "ring");
-                    splashDamage(p.x, p.y, p.splash, p.dmg, true, false, p.slow);
+                    for (let k = 0; k < 10; k++) addParticle(p.sx + rand(-p.splash, p.splash) * 0.6, p.sy - rand(0, 6), rand(-6, 6), rand(-12, -2), rand(0.5, 1.0), "#7bd389", 2, 0, "smoke");
+                    addParticle(p.sx, p.sy, 0, 0, 0.3, "#b8f5c4", p.splash, 0, "ring");
+                    splashDamage(p.wx, p.wz, p.splash, p.dmg, true, false, p.slow);
                 }
             }
         } else if (p.kind == "shell") {
-            p.x += p.vx * dt;
-            if (Math.abs(p.y - p.ty) > 0.5) p.y += clamp(p.vy * dt, -Math.abs(p.ty - p.y), Math.abs(p.ty - p.y));
-            for (let k = 0; k < B.enemies.length; k++) {
-                let e = B.enemies[k];
-                if (e.def.air || p.hit[e.id]) continue;
-                if (p.x >= e.x && p.x <= e.x + e.w + 4 && Math.abs((e.y - e.h / 2) - p.y) < e.h / 2 + 4) {
-                    p.hit[e.id] = true;
-                    addParticle(p.x, p.y, 0, 0, 0.08, "#e0fffb", 3, 0, "flash");
-                    dealDamage(e, p.dmg, true, true, "#7fe6dc");
-                    k--;   // 처치되어 배열이 줄었을 수 있음 (같은 칸 다시 검사, hit 표시로 중복 방지)
-                    if (k < -1) k = -1;
+            // 거치대에서 나와 표적의 줄(깊이)과 땅 높이로 서서히 내려앉은 뒤 그 줄을 따라 날아간다
+            p.x += 430 * dt;
+            let blend = clamp((p.x - p.x0) / 36, 0, 1);
+            p.z = p.z0 + (p.zt - p.z0) * blend;
+            p.alt = p.alt0 + (4 - p.alt0) * blend;
+            p.sx = projX(p.x, p.z); p.sy = projY(p.z, p.alt);
+            if (blend > 0.5) {
+                for (let k = 0; k < B.enemies.length; k++) {
+                    let e = B.enemies[k];
+                    if (e.def.air || p.hit[e.id]) continue;
+                    if (Math.abs(e.z - p.z) > LANE_HALF) continue;
+                    if (p.x >= e.x && p.x <= e.x + e.w + 4) {
+                        p.hit[e.id] = true;
+                        let c = enemyCenter(e);
+                        addParticle(c.x, c.y, 0, 0, 0.08, "#e0fffb", 3, 0, "flash");
+                        dealDamage(e, p.dmg, true, true, "#7fe6dc");
+                        k--;   // 처치되어 배열이 줄었을 수 있음 (같은 칸 다시 검사, hit 표시로 중복 방지)
+                        if (k < -1) k = -1;
+                    }
                 }
             }
-            if (Math.random() < 0.5) addParticle(p.x - 4, p.y, 0, 0, 0.15, "#4fd1c5", 1, 0, "spark");
-            if (p.x > p.maxX || p.x > VIEW.w + 40) remove = true;
+            if (Math.random() < 0.5) addParticle(p.sx - 4, p.sy, 0, 0, 0.15, "#4fd1c5", 1, 0, "spark");
+            if (p.x > p.maxX || p.sx > VIEW.w + 40) remove = true;
         } else if (p.kind == "fireball") {
-            p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
-            if (Math.random() < 0.8) addParticle(p.x, p.y, rand(-5, 5), rand(-5, 5), 0.25, "#ff7a3c", 1, 0, "spark", "#7a2a1a");
-            if (p.x <= FORT_X + 52 || p.life <= 0) {
+            p.sx += p.vx * dt; p.sy += p.vy * dt; p.life -= dt;
+            if (Math.random() < 0.8) addParticle(p.sx, p.sy, rand(-5, 5), rand(-5, 5), 0.25, "#ff7a3c", 1, 0, "spark", "#7a2a1a");
+            if (p.sx <= p.tx || p.life <= 0) {
                 remove = true;
                 if (B.phase == "fight") B.fortHp -= p.dmg;
-                explosion(p.x, p.y, p.big ? 14 : 8, 0);
+                explosion(p.sx, p.sy, p.big ? 14 : 8, 0);
             }
         } else if (p.kind == "barrage") {
             if (p.delay > 0) { p.delay -= dt; continue; }
-            p.y += p.vy * dt;
-            addParticle(p.x, p.y - 4, rand(-3, 3), -10, 0.3, "#ff9a3c", 1, 0, "spark", "#6a5a6a");
-            if (p.y >= p.ty) {
+            p.sy += p.vy * dt;
+            addParticle(p.sx, p.sy - 4, rand(-3, 3), -10, 0.3, "#ff9a3c", 1, 0, "spark", "#6a5a6a");
+            if (p.sy >= p.sty) {
                 remove = true;
-                explosion(p.x, p.ty, 26, 0);
-                splashDamage(p.x, p.ty - 20, 30, p.dmg, true, false, 0);
+                explosion(p.sx, p.sty, 26, 0);
+                splashDamage(p.wx, p.wz, 30, p.dmg, true, false, 0);
                 B.shake = Math.max(B.shake, 2);
             }
         }
@@ -509,10 +570,12 @@ function updateProjectiles(dt) {
     }
 }
 
-// ---------- 이펙트 ----------
-function addParticle(x, y, vx, vy, life, color, size, grav, kind, color2) {
+// ---------- 이펙트 (모두 화면 좌표) ----------
+// floorY: 파편이 튕기는 땅 높이 (주지 않으면 맨 앞 땅)
+function addParticle(x, y, vx, vy, life, color, size, grav, kind, color2, floorY) {
     if (B.particles.length >= MAX_PARTICLES) B.particles.shift();
-    B.particles.push({ x: x, y: y, vx: vx, vy: vy, life: life, max: life, color: color, size: size, grav: grav || 0, kind: kind || "spark", color2: color2 });
+    B.particles.push({ x: x, y: y, vx: vx, vy: vy, life: life, max: life, color: color, size: size, grav: grav || 0,
+                       kind: kind || "spark", color2: color2, floorY: floorY });
 }
 function addLine(x0, y0, x1, y1, color, life, jag) {
     let L = { x0: x0, y0: y0, x1: x1, y1: y1, color: color, life: life };
@@ -520,13 +583,13 @@ function addLine(x0, y0, x1, y1, color, life, jag) {
     B.lines.push(L);
 }
 function addText(x, y, s, color) {
-    if (B.texts.length > 40) B.texts.shift();
+    if (B.texts.length > 18) B.texts.shift();
     B.texts.push({ x: x, y: y, s: s, color: color, life: 0.7 });
 }
 function explosion(x, y, r, delay) {
     addParticle(x, y, 0, 0, 0.09 + delay, "#fff3c4", Math.max(2, Math.floor(r / 4)), 0, "flash");
     addParticle(x, y, 0, 0, 0.28 + delay, "#ffb347", r, 0, "ring");
-    for (let k = 0; k < 10; k++) addParticle(x, y - 2, rand(-r * 3, r * 3), rand(-r * 4, -r), rand(0.3, 0.6) + delay, k % 2 ? "#ffd23a" : "#ff7a3c", 1, 220, "debris", "#7a3a1a");
+    for (let k = 0; k < 10; k++) addParticle(x, y - 2, rand(-r * 3, r * 3), rand(-r * 4, -r), rand(0.3, 0.6) + delay, k % 2 ? "#ffd23a" : "#ff7a3c", 1, 220, "debris", "#7a3a1a", y + 2);
     for (let k = 0; k < 6; k++) addParticle(x + rand(-r / 2, r / 2), y - rand(0, r / 2), rand(-6, 6), rand(-16, -6), rand(0.6, 1.1) + delay, "#5e5262", 2, 0, "smoke");
 }
 
@@ -537,7 +600,10 @@ function updateEffects(dt) {
         if (p.life <= 0) { B.particles.splice(i, 1); continue; }
         p.vy += p.grav * dt;
         p.x += p.vx * dt; p.y += p.vy * dt;
-        if (p.kind == "debris" && p.y > VIEW.ground + 2) { p.y = VIEW.ground + 2; p.vy *= -0.3; p.vx *= 0.5; }
+        if (p.kind == "debris") {
+            let fy = (p.floorY != undefined) ? p.floorY : VIEW.ground + 2;
+            if (p.y > fy) { p.y = fy; p.vy *= -0.3; p.vx *= 0.5; }
+        }
     }
     for (let i = B.lines.length - 1; i >= 0; i--) {
         B.lines[i].life -= dt;
@@ -552,15 +618,16 @@ function updateEffects(dt) {
 
 // 굴뚝 증기, 포탈 불꽃, 피해 연기
 function ambientEffects(dt) {
-    let roof = floorTop(S.floors - 1);
+    let roof = roofTop();
     let steamRate = B.overdriveT > 0 ? 18 : 4;
-    if (Math.random() < dt * steamRate) addParticle(FORT_X + 13 + rand(-1, 1), roof - 18, rand(-3, 3), rand(-14, -8), rand(1.0, 1.6), "#cfc8d8", 2, -2, "smoke", "#8a8296");
-    if (Math.random() < dt * steamRate * 0.7) addParticle(FORT_X + 44 + rand(-1, 1), roof - 15, rand(-3, 3), rand(-12, -6), rand(0.9, 1.4), "#cfc8d8", 2, -2, "smoke", "#8a8296");
+    let c0 = chimneyTop(0), c1 = chimneyTop(1);
+    if (Math.random() < dt * steamRate) addParticle(c0.x + rand(-1, 1), c0.y, rand(-3, 3), rand(-14, -8), rand(1.0, 1.6), "#cfc8d8", 2, -2, "smoke", "#8a8296");
+    if (Math.random() < dt * steamRate * 0.7) addParticle(c1.x + rand(-1, 1), c1.y, rand(-3, 3), rand(-12, -6), rand(0.9, 1.4), "#cfc8d8", 2, -2, "smoke", "#8a8296");
     let pc = portalCenter();
     if (Math.random() < dt * 5) addParticle(pc.x + rand(-26, 26), pc.y + rand(-40, 40), rand(-4, 4), rand(-8, -2), rand(0.6, 1.2), "#7fe6dc", 1, 0, "spark", "#2e9a8f");
     let ratio = B.fortHp / B.fortMax;
-    if (ratio < 0.5 && Math.random() < dt * 8) addParticle(FORT_X + rand(10, 50), roof - 4, rand(-3, 3), rand(-16, -8), rand(0.8, 1.4), "#3a3238", 3, 0, "smoke");
-    if (ratio < 0.25 && Math.random() < dt * 10) addParticle(FORT_X + rand(14, 46), roof - rand(0, 4), rand(-4, 4), rand(-24, -10), rand(0.3, 0.6), "#ff7a3c", 1, 0, "spark", "#ffd23a");
+    if (ratio < 0.5 && Math.random() < dt * 8) addParticle(FORT_X + rand(10, 60), roof - rand(4, 20), rand(-3, 3), rand(-16, -8), rand(0.8, 1.4), "#3a3238", 3, 0, "smoke");
+    if (ratio < 0.25 && Math.random() < dt * 10) addParticle(FORT_X + rand(14, 56), roof - rand(0, 10), rand(-4, 4), rand(-24, -10), rand(0.3, 0.6), "#ff7a3c", 1, 0, "spark", "#ffd23a");
     if (B.overdriveT > 0) {
         for (let f = 0; f < S.floors; f++) {
             if (Math.random() < dt * 6) {
@@ -590,7 +657,7 @@ function waveFailed() {
     B.timer = 3.0;
     S.stats.fails++;
     B.shake = 4;
-    for (let k = 0; k < 5; k++) explosion(FORT_X + rand(10, 55), VIEW.ground - rand(10, 20 + S.floors * 25), 16, k * 0.1);
+    for (let k = 0; k < 5; k++) explosion(FORT_X + rand(10, 60), VIEW.ground - rand(10, 20 + S.floors * 25), 16, k * 0.1);
     if (typeof onWaveFailed == "function") onWaveFailed(S.wave);
 }
 
@@ -605,20 +672,23 @@ function useSkill(id) {
     S.ether -= K.ether;
     B.skillCd[id] = K.cooldown;
     if (id == "barrage") {
-        let sx = 0, n = 0;
-        for (let i = 0; i < B.enemies.length; i++) { sx += B.enemies[i].x; n++; }
-        let center = n > 0 ? sx / n : FORT_RIGHT + 90;
+        // 적이 많이 모인 곳(가로 위치와 깊이의 평균)에 포탄을 쏟아붓는다
+        let sx = 0, sz = 0, n = 0;
+        for (let i = 0; i < B.enemies.length; i++) { sx += B.enemies[i].x; sz += B.enemies[i].z; n++; }
+        let cx = n > 0 ? sx / n : FORT_RIGHT + 90, cz = n > 0 ? sz / n : 0.5;
         let dmg = Math.max(25, totalTurretDps() * 0.9);
         let maxX = Math.min(ENGAGE_X, VIEW.w) - 8;
         for (let k = 0; k < 12; k++) {
-            let x = clamp(center + rand(-50, 50), FORT_RIGHT + 8, maxX);
-            B.projectiles.push({ kind: "barrage", x: x, y: -10, vy: 240, ty: VIEW.ground - 2, delay: k * 0.11 + rand(0, 0.08), dmg: dmg });
+            let wx = clamp(cx + rand(-50, 50), FORT_RIGHT + 8, maxX);
+            let wz = clamp(cz + rand(-0.35, 0.35), 0.03, 0.97);
+            B.projectiles.push({ kind: "barrage", wx: wx, wz: wz, sx: projX(wx, wz), sy: -10, vy: 240, sty: projY(wz, 0),
+                                 delay: k * 0.11 + rand(0, 0.08), dmg: dmg });
         }
     } else if (id == "overdrive") {
         B.overdriveT = K.duration;
     } else if (id == "repair") {
         B.fortHp = Math.min(B.fortMax, B.fortHp + B.fortMax * K.heal);
-        for (let k = 0; k < 24; k++) addParticle(FORT_X + rand(6, 56), VIEW.ground - rand(4, 14 + S.floors * 30), rand(-6, 6), rand(-20, -8), rand(0.5, 0.9), "#7fe6dc", 1, 0, "spark", "#e0fffb");
+        for (let k = 0; k < 24; k++) addParticle(FORT_X + rand(6, 60), VIEW.ground - rand(4, 14 + S.floors * 30), rand(-6, 6), rand(-20, -8), rand(0.5, 0.9), "#7fe6dc", 1, 0, "spark", "#e0fffb");
     }
     return true;
 }

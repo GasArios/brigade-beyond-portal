@@ -6,7 +6,7 @@
 // ================================================================
 
 const STEP = 1 / 60;          // 전투 계산 간격 (초)
-const BASE_LOGICAL_H = 176;   // 전장 도트 해상도의 기준 세로 크기
+const BASE_LOGICAL_H = 196;   // 전장 도트 해상도의 기준 세로 크기
 
 let ctx = null;
 let lastTime = 0;
@@ -26,13 +26,20 @@ function resizeView() {
 
     let oldGround = VIEW.ground;
     VIEW.w = lw; VIEW.h = lh; VIEW.scale = scale;
-    VIEW.ground = lh - 20;
+    VIEW.ground = lh - 12;          // 깊이 띠의 맨 앞 땅 선
     // 이미 있는 적과 이펙트도 새 땅 높이에 맞춰 옮긴다
     let dy = VIEW.ground - oldGround;
     if (B && dy != 0) {
-        for (let i = 0; i < B.enemies.length; i++) B.enemies[i].y += dy;
-        for (let i = 0; i < B.projectiles.length; i++) { B.projectiles[i].y += dy; if (B.projectiles[i].ty != undefined) B.projectiles[i].ty += dy; }
-        for (let i = 0; i < B.particles.length; i++) B.particles[i].y += dy;
+        // 마물은 '세계 좌표(x, 깊이 z)'로 저장되어 있어서 옮길 필요가 없다
+        for (let i = 0; i < B.projectiles.length; i++) {
+            let p = B.projectiles[i];
+            if (p.sy != undefined) p.sy += dy;
+            if (p.sty != undefined) p.sty += dy;
+        }
+        for (let i = 0; i < B.particles.length; i++) {
+            B.particles[i].y += dy;
+            if (B.particles[i].floorY != undefined) B.particles[i].floorY += dy;
+        }
         B.lines = []; B.texts = [];
     }
     const cv = EL["cv"];
