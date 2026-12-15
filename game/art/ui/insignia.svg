@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 64" width="120" height="64">
+  <title>교두보 여단 휘장</title>
+  <defs>
+    <linearGradient id="metal" x2="0" y2="1">
+      <stop stop-color="#fff8c9"/><stop offset=".4" stop-color="#ffce75"/>
+      <stop offset=".65" stop-color="#b8733c"/><stop offset="1" stop-color="#ffdf90"/>
+    </linearGradient>
+    <g id="wing" fill="url(#metal)" stroke="#3d1a23" stroke-width="1.7" stroke-linejoin="round">
+      <path d="M50 24L2 9Q15 28 46 32L10 24Q21 38 46 38L22 36Q36 48 55 44Z"/>
+      <path d="M42 26L13 15M43 35L23 29M44 41L34 39" fill="none" stroke="#99502d" stroke-width="1"/>
+    </g>
+  </defs>
+  <use href="#wing"/><use href="#wing" transform="translate(120 0) scale(-1 1)"/>
+  <circle cx="60" cy="31" r="20" fill="#25182f" stroke="url(#metal)" stroke-width="3"/>
+  <path fill="url(#metal)" stroke="#54213a" stroke-width="1" d="M60 1L67 24L81 31L67 37L60 62L53 37L39 31L53 24Z"/>
+  <path d="M60 16L65 31L60 46L55 31Z" fill="#237878"/>
+  <path d="M60 16V31H55ZM65 31H60V46Z" fill="#adfff0"/>
+</svg>

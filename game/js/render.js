@@ -30,7 +30,11 @@ function turretPivot(floor, slot) {
 function heroPos(floor) {
     return { x: FORT_X + 4 + 20, y: floorTop(floor) + FLOOR_H - 3 };   // 발 위치
 }
-function portalCenter() { return { x: FORT_X + 30, y: VIEW.ground - 82 }; }
+// 지붕이 높아져도 포탈이 보이게 하되 화면 위로 밀려나지 않도록 한다.
+function portalCenter() {
+    const floors = S ? S.floors : 1;
+    return { x: FORT_X + 34, y: Math.max(54, VIEW.ground - 78 - 24 * (floors - 1)) };
+}
 
 // ---------- 색 보간과 디더링 ----------
 const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
@@ -92,7 +96,9 @@ function buildBackground() {
 
     // 큰 달 (푸른빛)과 작은 달 (붉은빛)
     let mx = Math.floor(w * 0.70), my = Math.floor(g * 0.24);
-    drawDitherCircle(ctx, mx, my, 15, "#2e2a4e");
+    drawDitherCircle(ctx, mx, my, 25, "#312852");
+    drawDitherCircle(ctx, mx, my, 19, "#443c65");
+    drawDitherCircle(ctx, mx, my, 15, "#655880");
     fillCircle(ctx, mx, my, 11, "#cfe9e3");
     fillCircle(ctx, mx + 3, my + 2, 9, "#b4d8d0");
     fillCircle(ctx, mx - 4, my - 3, 2, "#a3c9c1");
@@ -176,38 +182,57 @@ function drawFloatingIsland(ctx, cx, cy, s) {
     ctx.fillStyle = "#6a8a5a"; ctx.fillRect(cx - Math.floor(w / 2) + 1, cy, w - 2, 1);
     ctx.fillStyle = "#7fb7c8";
     ctx.fillRect(cx + Math.floor(w / 4), cy + 2, 1, hgt + 6);
-    ctx.fillStyle = "#4fd1c5"; ctx.fillRect(cx - 2, cy - 2, 2, 2);
+    // 첨탑마다 작은 등불을 켠 부유 도시
+    for (let [x, height] of [[-7, 4], [-3, 9], [0, 15], [4, 6], [7, 10]]) {
+        let tx = cx + Math.round(x * s), h = Math.round(height * s);
+        ctx.fillStyle = "#241c39"; ctx.fillRect(tx - 1, cy - h, 3, h);
+        ctx.fillStyle = "#593555"; ctx.fillRect(tx - 1, cy - h, 1, h);
+        ctx.fillRect(tx, cy - h - 3, 1, 4);
+        ctx.fillStyle = "#f5ac80"; ctx.fillRect(tx, cy - h + 1, 1, 2);
+    }
+    ctx.fillStyle = "#80f8dc"; ctx.fillRect(cx, cy - Math.round(15 * s) - 4, 1, 2);
 }
 
-// 포탈 고리 (돌 고리에 새긴 룬)
+// 포탈 고리와 룬
 function buildPortal() {
     const rx = 30, ry = 46;
     portalCanvas = document.createElement("canvas");
     portalCanvas.width = rx * 2 + 9; portalCanvas.height = ry * 2 + 9;
     const ctx = portalCanvas.getContext("2d");
     const cx = rx + 4, cy = ry + 4;
-    for (let y = -ry - 4; y <= ry + 4; y++) {
-        for (let x = -rx - 4; x <= rx + 4; x++) {
-            let d = Math.sqrt((x * x) / ((rx + 3) * (rx + 3)) + (y * y) / ((ry + 3) * (ry + 3)));
-            let d2 = Math.sqrt((x * x) / ((rx - 1) * (rx - 1)) + (y * y) / ((ry - 1) * (ry - 1)));
-            if (d <= 1 && d2 >= 1) {
-                let lightSide = (x - y * 0.6) < 0;
-                ctx.fillStyle = lightSide ? "#6e6280" : "#4a3f5a";
-                ctx.fillRect(cx + x, cy + y, 1, 1);
+    // 고리와 나선형 광채를 한 번만 그려 둔다.
+    const ether = ["#fff6d3", "#7af9de", "#329db2", "#275787", "#2d396c", "#282257", "#201947"];
+    for (let y = -cy; y <= cy; y++) {
+        for (let x = -cx; x <= cx; x++) {
+            let r = Math.hypot(x / rx, y / ry);
+            let a = Math.atan2(y / ry, x / rx);
+            let color;
+            if (r > 1.07) continue;
+            if (r > 1.045) color = "#e5a05a";
+            else if (r > 1.02) color = "#522e41";
+            else if (r > 0.948) color = Math.cos(a * 16) > 0.75 ? "#865048" : "#1b1b38";
+            else if (r > 0.923) color = "#58e6dd";
+            else if (r > 0.895) color = "#2a6191";
+            else {
+                let sh = Math.min(r * 14, 3.5 + 4 * (0.9 - r)) + Math.sin(3 * a + r * 10) * 0.8;
+                let dither = BAYER4[(x & 3) + (y & 3) * 4] / 16;
+                color = ether[clamp(Math.floor(sh + dither), 0, ether.length - 1)];
             }
+            ctx.fillStyle = color;
+            ctx.fillRect(cx + x, cy + y, 1, 1);
         }
     }
-    // 고리 안쪽 어두운 공간
-    for (let y = -ry + 1; y <= ry - 1; y++) {
-        let span = Math.floor((rx - 1) * Math.sqrt(Math.max(0, 1 - (y * y) / ((ry - 1) * (ry - 1)))));
-        ctx.fillStyle = "#170d2a";
-        ctx.fillRect(cx - span, cy + y, span * 2, 1);
-    }
-    // 돌 이음매
-    for (let k = 0; k < 16; k++) {
-        let a = k / 16 * Math.PI * 2;
-        let x = Math.round(Math.cos(a) * (rx + 1)), y = Math.round(Math.sin(a) * (ry + 1));
-        ctx.fillStyle = "#2c2438"; ctx.fillRect(cx + x, cy + y, 1, 1);
+    for (let k = 0; k < 12; k++) {
+        let a = k * Math.PI / 6;
+        let x = cx + Math.round(rx * Math.cos(a)), y = cy + Math.round(ry * Math.sin(a));
+        const n = k % 3 == 0 ? 4 : 3;
+        for (let j = -n; j <= n; j++) {
+            const half = Math.floor((n - Math.abs(j)) * 0.8);
+            ctx.fillStyle = j < 0 ? "#ffdd86" : "#bc6943";
+            ctx.fillRect(x - half, y + j, half * 2 + 1, 1);
+        }
+        ctx.fillStyle = "#30264b";
+        ctx.fillRect(x - 1, y - 1, 3, 3);
     }
 }
 
@@ -238,35 +263,6 @@ function buildFortress(floors) {
     R(38, fy + 3, 9, 8, "#2a2234");
     R(37, fy + 2, 11, 1, "#c9a227"); R(37, fy + 11, 11, 1, "#8d7019");
 
-    // 층
-    for (let i = 0; i < floors; i++) {
-        let top = base - FOUND_H - FLOOR_H * (i + 1);
-        let x0 = 4;
-        R(x0, top, FLOOR_W, FLOOR_H, "#4b4f5c");
-        // 철판 이음매와 리벳
-        for (let x = x0 + 7; x < x0 + FLOOR_W; x += 8) R(x, top + 3, 1, FLOOR_H - 5, "#3a3d48");
-        for (let x = x0 + 3; x < x0 + FLOOR_W; x += 8) {
-            R(x, top + 4, 1, 1, "#8b909d"); R(x, top + FLOOR_H - 4, 1, 1, "#8b909d");
-        }
-        R(x0, top, 2, FLOOR_H, "#5d6270");                         // 왼쪽 밝은 면
-        R(x0 + FLOOR_W - 2, top, 2, FLOOR_H, "#363944");            // 오른쪽 그늘
-        // 황동 띠
-        R(x0 - 1, top, FLOOR_W + 2, 2, "#c9a227"); R(x0 - 1, top + 2, FLOOR_W + 2, 1, "#8d7019");
-        R(x0 - 1, top + FLOOR_H - 2, FLOOR_W + 2, 1, "#8d7019");
-        // 영웅이 서는 발코니 창
-        R(x0 + 14, top + 5, 26, FLOOR_H - 7, "#211a24");
-        R(x0 + 15, top + 4, 24, 1, "#211a24");
-        R(x0 + 14, top + 5, 26, 2, "#2f2632");
-        R(x0 + 13, top + FLOOR_H - 3, 28, 1, "#c9a227");          // 난간
-        for (let x = x0 + 14; x < x0 + 41; x += 3) R(x, top + FLOOR_H - 5, 1, 2, "#8d7019");
-        // 작은 둥근 창
-        R(x0 + 5, top + 9, 4, 4, "#1d2a33");
-        R(x0 + 5, top + 9, 4, 1, "#c9a227");
-        // 오른쪽 포대 거치 소켓
-        R(x0 + FLOOR_W - 1, top + 4, 2, 9, "#2b2d35");
-        R(x0 + FLOOR_W - 1, top + 17, 2, 9, "#2b2d35");
-    }
-
     // 구리 배관
     let pipeTop = base - FOUND_H - FLOOR_H * floors - 4;
     R(1, pipeTop, 2, base - pipeTop - 2, "#b87333");
@@ -285,6 +281,43 @@ function buildFortress(floors) {
     // 깃대
     R(29, roof - 21, 1, 16, "#8b909d");
     R(29, roof - 22, 1, 1, "#c9a227");
+    // 황동 기둥과 보강판. 발코니 중앙은 영웅이 잘 보이도록 어둡게 처리한다.
+    for (let i = 0; i < floors; i++) {
+        let y = base - FOUND_H - FLOOR_H * (i + 1);
+        R(4, y, FLOOR_W, FLOOR_H, "#48485c");
+        R(56, y + 4, 1, 9, "#2b2d35"); R(56, y + 17, 1, 9, "#2b2d35");
+        R(3, y, 54, 1, "#ffe1a1"); R(4, y + 1, 52, 1, "#b67343");
+        R(4, y + 2, 52, 1, "#492736"); R(4, y + 3, 52, 1, "#30223a");
+        R(6, y + 4, 9, 22, "#343049"); R(46, y + 4, 8, 22, "#2b283f");
+        for (let x of [4, 15, 44, 53]) {
+            R(x, y + 4, 2, 24, "#713a35"); R(x, y + 4, 1, 24, "#d28148");
+            for (let dy of [3, 6, 22, 26]) {
+                R(x - 1, y + dy, 4, 2, "#562d32"); R(x - 1, y + dy, 4, 1, "#edb568");
+            }
+        }
+        R(18, y + 4, 26, 23, "#1c1427");
+        R(19, y + 8, 24, 17, "#302034");
+        R(20, y + 12, 22, 13, "#3c2437");
+        R(18, y + 27, 26, 1, "#efb665"); R(17, y + 28, 28, 2, "#754137");
+        for (let x of [8, 48]) {
+            R(x, y + 7, 5, 9, "#151327"); R(x, y + 6, 5, 1, "#d99154");
+            R(x + 1, y + 8, 3, 6, "#23767a"); R(x + 1, y + 9, 1, 5, "#6ce3ca");
+            R(x, y + 15, 5, 1, "#f2ad58");
+        }
+        R(49, y + 18, 2, 9, "#ba7345"); R(50, y + 18, 1, 9, "#ffce7a");
+        R(47, y + 20, 6, 2, "#864737"); R(47, y + 20, 6, 1, "#fabc6f");
+    }
+    // 굴뚝의 구리 띠와 기초부 장갑
+    for (let x of [10, 42]) {
+        let y = x == 10 ? roof - 17 : roof - 14;
+        R(x - 1, y, 8, 1, "#ffdc8b"); R(x, y + 1, 6, 1, "#a95639");
+        R(x, y + 3, 1, 5, "#b8704e"); R(x + 2, y + 3, 1, 5, "#f1b364");
+        R(x - 1, y + 6, 7, 1, "#d78344");
+    }
+    R(0, fy, 60, 2, "#8c4d3b"); R(0, fy, 60, 1, "#ffca77");
+    R(23, fy + 4, 13, 7, "#261d33");
+    for (let x = 24; x < 36; x += 3) R(x, fy + 5, 1, 5, "#d37a45");
+    R(0, fy + 12, 60, 2, "#332539");
     fortCacheKey = "" + floors;
 }
 
@@ -377,16 +410,7 @@ function drawScene(ctx, t) {
     drawFortressLive(ctx, t);
 
     // 영웅
-    for (let i = 0; i < HERO_ORDER.length; i++) {
-        let id = HERO_ORDER[i];
-        let hs = S.heroes[id];
-        if (!hs.joined || hs.floor < 0 || hs.floor >= S.floors) continue;
-        let p = heroPos(hs.floor);
-        let atk = B.heroAtkAnim[id] > 0;
-        let fr = SPR.hero[id][atk ? 1 : 0];
-        let bob = (Math.floor(t * 2 + i) % 2 == 0) ? 0 : 1;
-        ctx.drawImage(fr.img, p.x, p.y - fr.h + bob);
-    }
+    for (let i = 0; i < HERO_ORDER.length; i++) drawHero(ctx, HERO_ORDER[i], i, t);
 
     // 포대
     for (let f = 0; f < S.floors; f++) {
@@ -467,7 +491,7 @@ function drawPortal(ctx, t) {
     // 소용돌이
     for (let k = 0; k < 90; k++) {
         let r = (k / 90);
-        let a = k * 0.55 + t * (1.6 - r) * 1.6;
+        let a = (k % 3) * 2.094 + r * 6.7 + t * (1.6 - r) * 1.6;
         let x = Math.round(c.x + Math.cos(a) * (rx - 3) * r);
         let y = Math.round(c.y + Math.sin(a) * (ry - 3) * r);
         let col = (k % 3 == 0) ? "#4fd1c5" : ((k % 3 == 1) ? "#7a4fd1" : "#2c1c4c");
@@ -477,10 +501,10 @@ function drawPortal(ctx, t) {
     }
     // 고리 룬
     for (let k = 0; k < 12; k++) {
-        let a = k / 12 * Math.PI * 2 + 0.13;
+        let a = k / 12 * Math.PI * 2;
         let on = Math.sin(t * 2 + k) > 0;
         ctx.fillStyle = on ? "#7fe6dc" : "#2e9a8f";
-        ctx.fillRect(Math.round(c.x + Math.cos(a) * (rx + 1)), Math.round(c.y + Math.sin(a) * (ry + 1)), 1, 2);
+        ctx.fillRect(Math.round(c.x + Math.cos(a) * rx), Math.round(c.y + Math.sin(a) * ry) - 1, 1, 3);
     }
 }
 
@@ -496,7 +520,17 @@ function drawFortressLive(ctx, t) {
     for (let i = 0; i < S.floors; i++) {
         let top = floorTop(i);
         ctx.fillStyle = (Math.sin(t * 2 + i) > 0) ? "#4fd1c5" : "#2e9a8f";
-        ctx.fillRect(FORT_X + 4 + 6, top + 10, 2, 2);
+        for (let x of [10, 50]) ctx.fillRect(FORT_X + x, top + 9, 1, 4);
+        // 서로 반대 방향으로 도는 층별 기어
+        let gx = FORT_X + 10, gy = top + 22;
+        fillCircle(ctx, gx, gy, 3, "#ab653e");
+        ctx.fillStyle = "#e7a959";
+        for (let k = 0; k < 8; k++) {
+            let a = t * (i % 2 ? -1 : 1) + k * Math.PI / 4;
+            ctx.fillRect(gx + Math.round(4 * Math.cos(a)), gy + Math.round(4 * Math.sin(a)), 1, 1);
+        }
+        ctx.fillStyle = "#4b2d37"; ctx.fillRect(gx - 1, gy - 1, 3, 3);
+        ctx.fillStyle = "#ffdc92"; ctx.fillRect(gx, gy, 1, 1);
     }
     // 깃발
     let roof = floorTop(S.floors - 1);
@@ -520,9 +554,62 @@ function drawFortressLive(ctx, t) {
     }
 }
 
+// 26도트 발코니 중앙에 정렬한다. 도구와 시전 효과만 움직여 원본의 도트 선을 유지한다.
+function drawHero(ctx, id, i, t) {
+    let hs = S.heroes[id];
+    if (!hs.joined || hs.floor < 0 || hs.floor >= S.floors) return;
+    let p = heroPos(hs.floor);
+    let atk = B.heroAtkAnim[id] > 0;
+    let bob = Math.floor(t * 2 + i) % 2;
+    let unit = SPR.unit[id];
+    if (!unit) {
+        let fr = SPR.hero[id][atk ? 1 : 0];
+        ctx.drawImage(fr.img, p.x, p.y - fr.h + bob);
+        return;
+    }
+    const x = p.x - 6 + (atk ? 1 : 0), y = p.y - 26 + (atk ? 0 : bob);
+    ctx.drawImage(unit, x, y);
+    function dot(dx, dy, w, h, color) {
+        ctx.fillStyle = color;
+        ctx.fillRect(x + dx, y + dy, w, h);
+    }
+    const glow = Math.floor(t * 4) % 2 == 0;
+    if (id == "engineer") {
+        dot(19, 17, 2, 4, "#593343");
+        dot(20, atk ? 16 : 18, 2, 2, "#f2b14e");
+        if (atk) {
+            dot(21, 15, 3, 2, "#70ceb8");
+            dot(23, 13, 1, 6, "#fff8bc");
+            dot(21, 15, 5, 1, "#fff8bc");
+        } else {
+            dot(21, 17, 1, 4, "#a4a6c5");
+            dot(20, 20, 3, 1, "#d8d8ea");
+            dot(20, 21, 1, 1, "#dadcf1");
+            dot(22, 21, 1, 1, "#dadcf1");
+        }
+        if (glow) dot(14, 5, 1, 1, "#ffffff");
+    } else if (id == "gunner") {
+        // 지휘관 채색과 같은 진홍색 명령 깃발
+        dot(19, atk ? 15 : 17, 1, 6, "#dda758");
+        dot(19, atk ? 14 : 16, 1, 1, "#fff1bc");
+        dot(20, atk ? 15 : 17, 4, 3, "#a02c52");
+        dot(20, atk ? 15 : 17, 4, 1, "#fe6772");
+        dot(23, (atk ? 15 : 17) + (glow ? 0 : 1), 2, 2, "#ffb55b");
+        if (atk) dot(16, 3, 1, 2, "#fffde8");
+    } else {
+        let dy = atk ? -4 : 0;
+        dot(20, 16 + dy, 2, 2, "#ffe3a6");
+        dot(19, 18 + dy, 4, 3, "#ccfff5");
+        dot(20, 19 + dy, 3, 2, "#23c897");
+        dot(20, 20 + dy, 2, 1, "#72ffd4");
+        dot(22, (glow ? 13 : 14) + dy, 1, 1, "#cbffa0");
+        if (atk) dot(24, 13, 1, 2, "#78ffe5");
+    }
+}
+
 function drawEnemy(ctx, e, t) {
     let frames = SPR.enemy[e.type];
-    let fi = Math.floor(e.anim) % 2;
+    let fi = Math.floor(e.anim * (e.def.boss ? 2 : 1)) % frames.length;
     let fr = frames[fi];
     let x = Math.round(e.x), y = Math.round(e.y - fr.h);
     if (e.def.air) y += Math.round(Math.sin(t * 3 + e.id) * 1.5);

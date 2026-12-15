@@ -284,41 +284,62 @@ function drawShaman(f) {
 }
 
 function drawQueen(f) {
+    // 전투 판정은 기존 52×34 그대로. 먼 날개와 가까운 날개의 박자를 엇갈리게 한다.
     let b = makeBuf(52, 34);
-    const body = "#5c1f2e", dark = "#3a1019", belly = "#b0483a", wing = "#8e2f3a", wingL = "#b2453f", bone = "#3a1019",
-          eye = "#ffe14a", gold = "#e0bb4c", core = "#ffb347";
-    // 날개
-    if (f == 0) {
-        bTri(b, 22, 16, 40, 16, 33, 0, wing);
-        bTri(b, 26, 16, 44, 16, 42, 2, wingL);
-        bLine(b, 23, 16, 33, 0, bone, 1); bLine(b, 33, 0, 36, 16, bone, 1); bLine(b, 42, 2, 41, 16, bone, 1);
-    } else {
-        bTri(b, 22, 18, 40, 18, 35, 33, wing);
-        bTri(b, 26, 18, 44, 18, 44, 30, wingL);
-        bLine(b, 23, 18, 35, 33, bone, 1); bLine(b, 35, 33, 37, 18, bone, 1);
+    const ink = "#2a112b", body = "#8e2947", red = "#d0474a", gold = "#ffbd55";
+    const tip = [1, 6, 18, 31, 23, 10];
+    function wing(offset, far) {
+        const y = tip[(f + offset) % tip.length];
+        const x = far ? 30 : 39;
+        const elbow = y < 16 ? y + 2 : y - 4;
+        const end = y < 16 ? y + 8 : y - 3;
+        const line = far ? "#441739" : "#561738";
+        const cloth = far ? "#78234c" : "#ce3d52";
+        bTri(b, 22, 18, x, elbow, x + 9, end, cloth);
+        bTri(b, 23, 18, x, elbow, x, end + 4, far ? "#962a4c" : "#f06150");
+        bTri(b, 25, 18, x, elbow, x - 6, end + 4, cloth);
+        bLine(b, 23, 17, x - 2, elbow, line, 2);
+        bLine(b, x - 2, elbow, x + 9, end, line, 2);
+        bLine(b, x - 1, elbow, x, end + 4, line);
+        bLine(b, x - 1, elbow, x - 6, end + 4, line);
+        bLine(b, 23, 16, x - 2, elbow - 1, far ? body : gold);
+        bLine(b, x - 2, elbow - 1, x + 2, y, gold);
     }
-    // 꼬리
-    bLine(b, 38, 21, 49, 27, body, 2);
-    bTri(b, 47, 24, 51, 27, 47, 31, dark);
-    // 몸통
-    bEllipse(b, 29, 19, 10.5, 6.2, body);
-    bEllipse(b, 28, 22.5, 7.5, 2.2, belly);
-    bEllipse(b, 24, 19, 2.2, 2.2, core);
-    // 등 가시
-    bSet(b, 26, 12, gold); bSet(b, 30, 12, gold); bSet(b, 34, 13, gold);
-    // 목과 머리
-    bLine(b, 21, 16, 12, 11, body, 4);
-    bEllipse(b, 8, 10, 5.0, 3.4, body);
-    bRect(b, 1, 11, 6, 2, dark);
-    bRect(b, 2, 13, 4, 1, belly);
-    bSet(b, 5, 9, eye); bSet(b, 6, 9, eye);
-    // 왕관 뿔
-    bSet(b, 8, 6, gold); bSet(b, 9, 5, gold); bSet(b, 10, 4, gold);
-    bSet(b, 11, 6, gold); bSet(b, 12, 5, gold); bSet(b, 13, 4, gold);
-    bSet(b, 6, 6, gold); bSet(b, 6, 5, gold);
-    // 다리
-    bRect(b, 26, 24, 1, 3, dark); bRect(b, 31, 24, 1, 3, dark);
-    return bOutline(b, "#12060a");
+    wing(1, true);
+    // 가시 꼬리, 금빛 복부와 발톱
+    let tail = [0, 1, 2, 1, 0, -1][f];
+    bLine(b, 33, 20, 43, 24 + tail, body, 3);
+    bLine(b, 43, 24 + tail, 48, 21 + tail, red, 2);
+    bTri(b, 45, 21 + tail, 51, 18 + tail, 49, 24 + tail, gold);
+    bEllipse(b, 29, 19, 11, 6, body);
+    bEllipse(b, 27, 22, 8, 3, "#e67b45");
+    for (let i = 0; i < 2; i++) {
+        let x = 27 + i * 7;
+        bLine(b, x, 21, x + 1, 26, ink, 2);
+        bLine(b, x + 1, 26, x - 2, 27, red, 2);
+        bSet(b, x - 2, 29, "#fff6bb");
+        bSet(b, x, 29, gold);
+    }
+    wing(0, false);
+    // 3단 목 비늘, 뿔, 왕관과 눈
+    bLine(b, 23, 17, 13, 10, body, 5);
+    bLine(b, 12, 14, 22, 22, gold, 2);
+    for (let i = 0; i < 3; i++) {
+        const x = 13 + i * 4, y = 9 + i * 3;
+        bTri(b, x, y + 1, x + 5, y - 4, x + 3, y + 3, red);
+        bLine(b, x, y + 1, x + 5, y - 4, gold);
+        bLine(b, x + 1, y + 4, x, y + 6, body);
+    }
+    bMap(b, 1, 2, [
+        "......G.......g..", "......g..G...g...", "....G.gg.g..g.rrr", "....g.ggggggrrr..",
+        "....gggYgggrr....", "...rrrrrrrrR.....", "..rRRRRRRRRRRrr..", "..RRKKKrrrRrr....",
+        ".rRRYWWKrrRK.....", "RRRrrKKrRRK......", "rKRRRRRRKKg......", "KKKKKKKYK.g......",
+        ".Y.rYgrg..g......", "...rRgg...G......"
+    ], {K:ink, R:body, r:red, g:gold, G:"#fff3a1", Y:"#ffdf68", W:"#fffcd9"});
+    bEllipse(b, 24, 19, 3, 3, ink);
+    bEllipse(b, 24, 19, 2, 2, "#ff753a");
+    bRect(b, 23, 18, 2, 2, "#fff5a9");
+    return bOutline(b, "#130b20");
 }
 
 // ================================================================
@@ -619,6 +640,18 @@ function shortNum(n) {
 // ================================================================
 let SPR = {};
 
+// SVG를 한 번만 도트 크기로 구워 둔다. 읽는 동안이나 파일이 없으면 기존 SD를 쓴다.
+function loadHeroUnit(id) {
+    const img = new Image();
+    img.onload = function () {
+        let cv = document.createElement("canvas");
+        cv.width = 26; cv.height = 26;
+        cv.getContext("2d").drawImage(img, 0, 0, 26, 26);
+        SPR.unit[id] = cv;
+    };
+    img.src = "art/units/" + id + ".svg";
+}
+
 function buildSprites() {
     SPR.enemy = {
         beast:   [makeFrame(drawBeast(0)), makeFrame(drawBeast(1))],
@@ -626,12 +659,14 @@ function buildSprites() {
         troll:   [makeFrame(drawTroll(0)), makeFrame(drawTroll(1))],
         wyvern:  [makeFrame(drawWyvern(0)), makeFrame(drawWyvern(1))],
         shaman:  [makeFrame(drawShaman(0)), makeFrame(drawShaman(1))],
-        queen:   [makeFrame(drawQueen(0)), makeFrame(drawQueen(1))]
+        queen:   [0, 1, 2, 3, 4, 5].map(f => makeFrame(drawQueen(f)))
     };
+    SPR.unit = {};
     SPR.hero = {};
     SPR.portrait = {};
     for (let i = 0; i < HERO_ORDER.length; i++) {
         let id = HERO_ORDER[i];
+        loadHeroUnit(id);
         SPR.hero[id] = [makeFrame(drawHeroSD(id, 0)), makeFrame(drawHeroSD(id, 1))];
         SPR.portrait[id] = bToCanvas(drawPortrait(id), false).toDataURL();
     }
