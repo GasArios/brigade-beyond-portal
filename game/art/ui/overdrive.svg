@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <title>과압 연사</title>
+  <path fill="#e9a048" d="M17 6L12 13L6 14L4 20L9 23L8 28L4 31L7 36L13 35L16 39L17 32A12 12 0 0 1 21 14ZM31 42L36 35L42 34L44 28L39 25L40 20L44 17L41 12L35 13L32 9L31 16A12 12 0 0 1 27 34Z"/>
+  <path fill="#ffe49d" d="M13 32A14 14 0 0 1 18 12L16 16Q9 25 15 30ZM35 16A14 14 0 0 1 30 36L32 32Q39 23 33 18Z"/>
+  <path fill="#44d8d2" stroke="#143849" stroke-width="1.4" d="M27 2L12 28H22L17 46L37 19H26L33 2Z"/>
+  <path fill="#d9ffef" d="M27 2L16 25H25L20 40L33 22H23L30 2Z"/>
+</svg>

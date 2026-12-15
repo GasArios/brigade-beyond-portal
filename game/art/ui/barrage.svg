@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <title>포격 지원</title>
+  <defs>
+    <linearGradient id="fire" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#fff8b1"/><stop offset=".35" stop-color="#ffc440"/><stop offset=".66" stop-color="#fc623b"/><stop offset="1" stop-color="#b22248"/>
+    </linearGradient>
+  </defs>
+  <path fill="#af3245" d="M6 35L9 20L11 27L32 5L27 18L46 5L30 27L39 23L18 43Z"/>
+  <path fill="url(#fire)" d="M9 29L25 11L20 22L43 4L31 24L39 20L22 38Q14 44 9 38Q5 35 9 29Z"/>
+  <path fill="#fff6ad" d="M12 31L17 24L16 29L31 17L23 30L28 29L19 37Z"/>
+  <circle cx="15" cy="33" r="5" fill="#fff9ee"/>
+  <path d="M6 18L17 6M30 41L41 29" fill="none" stroke="#ffb247" stroke-width="3" stroke-linecap="round"/>
+</svg>

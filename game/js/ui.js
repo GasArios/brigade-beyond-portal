@@ -27,12 +27,23 @@ function initUI() {
     for (let i = 0; i < TURRET_ORDER.length; i++) TICON[TURRET_ORDER[i]] = turretIconUrl(TURRET_ORDER[i]);
     for (let i = 0; i < HERO_ORDER.length; i++) ILLUST[HERO_ORDER[i]] = loadIllust(HERO_ORDER[i]);
 
+    // 작은 아이콘과 대화창에서 같은 원화를 쓴다. 로드 실패 시 기존 도트로 복구.
+    document.addEventListener("error", function (ev) {
+        let img = ev.target;
+        if (img.tagName != "IMG" || !img.dataset.fallback) return;
+        let id = img.dataset.fallback;
+        let url = SPR.portrait[id] || SPR.icon[id];
+        delete img.dataset.fallback;
+        img.classList.add("px");
+        img.src = url;
+    }, true);
+
     // 스킬 버튼
     let html = "";
     for (let i = 0; i < SKILL_ORDER.length; i++) {
         let id = SKILL_ORDER[i];
         html += '<button class="skill" data-skill="' + id + '" aria-label="' + SKILLS[id].name + '">' +
-                '<img class="px" src="' + SPR.icon[id] + '"><span class="cdv"></span><span class="cost">' + SKILLS[id].ether + '</span></button>';
+                '<img alt="" data-fallback="' + id + '" src="art/ui/' + id + '.svg"><span class="cdv"></span><span class="cost">' + SKILLS[id].ether + '</span></button>';
     }
     EL["skills"].innerHTML = html;
     EL["skills"].addEventListener("click", function (ev) {
@@ -195,8 +206,13 @@ function heroOnFloor(f) {
     return null;
 }
 
-function portraitSrc(id) { return ILLUST[id] || SPR.portrait[id]; }
-function portraitClass(id) { return ILLUST[id] ? "" : " px"; }
+// 사용자가 고른 일러스트는 기본 원화보다 우선한다. 원화는 세이브에 넣지 않는다.
+function heroImage(id, cls) {
+    const src = ILLUST[id] || "art/portraits/" + id + ".webp";
+    const style = ILLUST[id] ? " custom" : "";
+    return '<img class="portrait ' + cls + style + '" data-fallback="' + id +
+           '" alt="' + HEROES[id].name + '" src="' + src + '">';
+}
 
 function turretTabHtml() {
     let h = '<div class="sec">배치 <small>칸을 눌러 포대를 바꿔요</small></div>';
@@ -212,7 +228,7 @@ function turretTabHtml() {
             }
         }
         let hid = heroOnFloor(f);
-        h += '<span class="hchip">' + (hid ? '<img class="' + portraitClass(hid) + '" src="' + portraitSrc(hid) + '">' : "") + "</span></div>";
+        h += '<span class="hchip">' + (hid ? heroImage(hid, "chip-art") : "") + "</span></div>";
     }
     if (S.floors < MAX_FLOORS) h += '<div class="hint">기지 탭에서 증축하면 층과 포대 칸이 늘어나요.</div>';
 
@@ -243,12 +259,13 @@ function heroTabHtml() {
         const H = HEROES[id];
         let hs = S.heroes[id];
         if (!hs.joined) {
-            h += '<div class="card locked"><img class="portrait-thumb px" src="' + SPR.portrait[id] + '" style="filter:brightness(0.15)">' +
+            h += '<div class="card locked"><img class="portrait-thumb unknown" alt="" src="art/ui/insignia.svg">' +
                  '<div class="info"><span class="name">???</span><div class="desc">' + H.joinWave + "웨이브에 " + H.role + "가 합류해요.</div></div></div>";
             continue;
         }
         let dmg = H.attack.damage * heroAttackMult(hs.lv) * Math.pow(waveHpMult(Math.max(1, S.wave - 2)), 0.5);
-        h += '<div class="card"><img class="portrait-thumb' + portraitClass(id) + '" data-act="hdetail" data-arg="' + id + '" src="' + portraitSrc(id) + '">';
+        h += '<div class="card hero-card ' + id + '"><button class="portrait-thumb" data-act="hdetail" data-arg="' + id +
+             '" aria-label="' + H.name + ' 상세 정보">' + heroImage(id, "thumb-art") + '</button>';
         h += '<div class="info"><span class="name">' + H.name + '</span><span class="lv">Lv' + hs.lv + "</span>";
         h += '<div class="stat">' + H.role + " · 공격 " + fmt1(dmg) + " · " + (hs.floor >= 0 ? (hs.floor + 1) + "층 배치" : '<span style="color:var(--red)">대기 중</span>') + "</div>";
         h += '<div class="desc">' + heroEffectText(id) + "</div></div>";
@@ -372,6 +389,7 @@ function handleAction(act, el) {
         break;
     }
     case "hdetail": openHeroDetail(arg); break;
+    case "art-view": openArtwork(arg); break;
     case "illust": illustTarget = arg; EL["file-input"].value = ""; EL["file-input"].click(); break;
     case "illust-reset": storeIllust(arg, null); ILLUST[arg] = null; openHeroDetail(arg); refreshTab(true); break;
     case "wall":    if (pay(wallCost(S.fac.wall))) { S.fac.wall++; B.fortMax = wallMaxHp(S.fac.wall); B.fortHp = Math.min(B.fortMax, B.fortHp + B.fortMax * 0.1); afterBuy(); } else toast("금이 부족해요"); break;
@@ -457,17 +475,24 @@ function openHeroFloorPicker(id) {
 function openHeroDetail(id) {
     const H = HEROES[id];
     let hs = S.heroes[id];
-    let h = '<div class="hero-detail"><img class="big' + portraitClass(id) + '" src="' + portraitSrc(id) + '"><div>';
-    h += "<h3>" + H.name + "</h3>";
+    let h = '<div class="hero-detail ' + id + '"><button class="art-cover" data-act="art-view" data-arg="' + id +
+            '" aria-label="일러스트 크게 보기">' + heroImage(id, "big") + '<span>크게 보기</span></button><div class="dossier">';
+    h += '<h3><img class="insignia" alt="" src="art/ui/insignia.svg">' + H.name + '</h3>';
     h += row("직책", H.role) + row("소속", H.unit) + row("레벨", "Lv" + hs.lv) + row("배치", hs.floor >= 0 ? (hs.floor + 1) + "층" : "대기");
     h += '<p style="margin-top:8px">' + H.bio + "</p>";
     h += '<p style="color:var(--teal);font-size:12px">' + heroEffectText(id) + "</p></div></div>";
     h += '<div class="btnrow">' + buyBtn("hup", id, "강화", heroUpgradeCost(hs.lv)) +
          '<button class="wbtn" data-act="illust" data-arg="' + id + '">일러스트 바꾸기</button>' +
-         (ILLUST[id] ? '<button class="wbtn" data-act="illust-reset" data-arg="' + id + '">기본 도트로</button>' : "") +
+         (ILLUST[id] ? '<button class="wbtn" data-act="illust-reset" data-arg="' + id + '">기본 원화로</button>' : "") +
          '<button class="wbtn" data-act="close">닫기</button></div>';
-    h += '<div class="hint">갤러리의 그림을 이 캐릭터의 일러스트로 쓸 수 있어요. 이미지 생성 AI로 만든 그림도 좋아요.</div>';
+    h += '<div class="hint">갤러리에서 고른 그림은 이 기기에만 저장돼요. 언제든 기본 원화로 되돌릴 수 있어요.</div>';
     openModal(h, false, id);
+}
+
+function openArtwork(id) {
+    openModal('<button class="art-view" aria-label="영웅 정보로 돌아가기" data-act="hdetail" data-arg="' + id + '">' +
+              heroImage(id, "full-art") + '<span>×</span></button>', true, id);
+    EL["modal"].querySelector(".sheet").classList.add("art-sheet");
 }
 
 // 갤러리에서 고른 그림을 줄여서 저장한다 (용량을 아끼려고 긴 변 720픽셀, JPEG)
@@ -615,15 +640,21 @@ function renderStoryLine() {
     let ln = data.lines[st.line];
     let who = ln[0];
     let isNarr = (who == "narrator" || who == "hq");
-    let img = "";
-    if (HEROES[who]) img = '<img class="' + (ILLUST[who] ? "" : "px") + '" src="' + portraitSrc(who) + '">';
+    // 글자가 늘어날 때마다 원화까지 다시 만들지 않는다.
+    if (st.renderedLine == st.line) {
+        st.textNode.textContent = ln[1].substring(0, Math.floor(st.shown));
+        return;
+    }
+    let img = HEROES[who] ? heroImage(who, "speaker") : "";
     let name = SPEAKERS[who] ? SPEAKERS[who].name : "";
     let text = ln[1].substring(0, Math.floor(st.shown));
-    EL["story"].innerHTML = '<div class="dlg">' + img + '<div style="flex:1;min-width:0">' +
+    EL["story"].innerHTML = '<div class="dlg ' + who + '">' + img + '<div class="speech">' +
         (st.line == 0 ? '<div class="ttl">' + data.title + "</div>" : "") +
         (name ? '<div class="who">' + name + "</div>" : "") +
         '<div class="txt' + (isNarr ? " narr" : "") + '">' + text + "</div>" +
-        '<div class="nav"><span data-act="story-skip">건너뛰기</span><span>' + (st.line + 1) + "/" + data.lines.length + " 눌러서 계속 ▶</span></div></div></div>";
+        '<div class="nav"><button data-act="story-skip">건너뛰기</button><span>' + (st.line + 1) + "/" + data.lines.length + " 눌러서 계속 ▶</span></div></div></div>";
+    st.renderedLine = st.line;
+    st.textNode = EL["story"].querySelector(".txt");
 }
 
 function updateStory(dt) {
@@ -651,6 +682,10 @@ function finishStory() { storyState = null; playNextStory(); }
 // 안드로이드 뒤로 가기: 팝업이나 스토리가 열려 있으면 닫고 true 를 돌려준다
 window.onAndroidBack = function () {
     if (storyState) { finishStory(); return true; }
-    if (isModalOpen()) { closeModal(); return true; }
+    if (isModalOpen()) {
+        if (EL["modal"].querySelector(".art-view")) openHeroDetail(EL["modal"].getAttribute("data-hero"));
+        else closeModal();
+        return true;
+    }
     return false;
 };
