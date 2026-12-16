@@ -64,9 +64,10 @@ function waveGoldMult(w)  { return Math.pow(1.12, w - 1); }
 function waveArmorMult(w) { return Math.pow(1.09, w - 1); }
 
 // 한 웨이브에 나오는 마물 구성. [종류, 마릿수] 목록을 돌려준다.
-function waveComposition(w) {
+// w: 난이도 단계 (무한 방어에서는 웨이브 번호, 캠페인에서는 작전이 정한 값), boss: 보스가 나오는지
+function waveComposition(w, boss) {
     let list = [];
-    let boss = (w % 10 == 0);
+    w = Math.floor(w);
     let beasts = 6 + w * 2;
     if (boss) beasts = Math.floor(beasts / 2);
     list.push(["beast", beasts]);
@@ -91,7 +92,8 @@ const HEROES = {
         attack: { damage: 7, rate: 1.2, range: 150, kind: "bolt" },
         repairPerLv: 0.0025,      // 초당 최대 체력의 0.25% × 레벨
         floorRate: 0.12, floorRatePerLv: 0.02,
-        colors: { hair: "#e0782e", hairDark: "#a64e1c", eye: "#e8a23a", outfit: "#6b4a2b", outfitDark: "#4a321d", accent: "#c9a227", trim: "#f1e6cf" }
+        colors: { hair: "#e0782e", hairDark: "#a64e1c", eye: "#e8a23a", outfit: "#6b4a2b", outfitDark: "#4a321d", accent: "#c9a227", trim: "#f1e6cf" },
+        art: true
     },
     gunner: {
         name: "카트린 폰 하겐", role: "포병장", unit: "여단 포병대",
@@ -100,7 +102,8 @@ const HEROES = {
         effect: "배치된 층의 포대 피해 크게 증가. 모든 포대 피해 소폭 증가.",
         attack: { damage: 32, rate: 0.55, range: 270, kind: "rifle" },
         floorDmg: 0.30, floorDmgPerLv: 0.04, allDmgPerLv: 0.02,
-        colors: { hair: "#e4e7ef", hairDark: "#a7aec0", eye: "#d0413a", outfit: "#2c3b5e", outfitDark: "#1c2640", accent: "#c9a227", trim: "#e4e7ef" }
+        colors: { hair: "#e4e7ef", hairDark: "#a7aec0", eye: "#d0413a", outfit: "#2c3b5e", outfitDark: "#1c2640", accent: "#c9a227", trim: "#e4e7ef" },
+        art: true
     },
     alchemist: {
         name: "루미에 엘", role: "연금술사", unit: "왕립 연금원 파견",
@@ -108,10 +111,40 @@ const HEROES = {
         bio: "왕립 연금원에서 '연구 목적'으로 파견된 연금술사. 웃는 얼굴로 위험한 플라스크를 던진다. 진짜 목적은 아무도 모른다.",
         effect: "독 플라스크로 범위 피해를 주고 적을 느리게 만든다.",
         attack: { damage: 18, rate: 0.6, range: 200, kind: "flask", splash: 20, slow: 0.45 },
-        colors: { hair: "#5fd3c0", hairDark: "#2e9586", eye: "#a777e0", outfit: "#4b3568", outfitDark: "#30213f", accent: "#7bd389", trim: "#d8c9f0" }
+        colors: { hair: "#5fd3c0", hairDark: "#2e9586", eye: "#a777e0", outfit: "#4b3568", outfitDark: "#30213f", accent: "#7bd389", trim: "#d8c9f0" },
+        art: true
+    },
+    // 아래 세 명은 아직 원화가 없어서 도트 초상화를 쓴다 (art 가 없음)
+    quartermaster: {
+        name: "한나 크로이츠", role: "보급장교", unit: "여단 보급대",
+        joinWave: 18,
+        bio: "여단의 금고와 창고를 쥔 보급장교. 마물 사체에서 나온 마정석 한 알까지 장부에 적는다. 동그란 안경 너머로 모든 예산 청구서를 의심한다.",
+        effect: "처치와 웨이브 보상으로 얻는 금 증가. 스킬 재사용 시간 감소.",
+        attack: { damage: 9, rate: 1.0, range: 170, kind: "pistol" },
+        goldBonus: 0.08, goldBonusPerLv: 0.02, skillCdr: 0.10,
+        colors: { hair: "#f08cb0", hairDark: "#b8507a", eye: "#3fae6a", outfit: "#6b6a3e", outfitDark: "#4a4a2a", accent: "#e8b84a", trim: "#c94a3a" }
+    },
+    marksman: {
+        name: "시엘 그레이", role: "저격수", unit: "여단 정찰대",
+        joinWave: 25,
+        bio: "여단 정찰대의 유일한 대원. 말수가 적고, 조준경에 들어온 것은 놓치지 않는다. 혼자 숲에서 사흘을 버티고 돌아온 적도 있다.",
+        effect: "사거리 안에서 가장 강한 적을 노려 방어를 무시하고 쏜다. 배치된 층의 포대 사거리 증가.",
+        attack: { damage: 55, rate: 0.35, range: 340, kind: "snipe" },
+        floorRange: 0.10, floorRangePerLv: 0.01,
+        colors: { hair: "#2f3a63", hairDark: "#1f2647", eye: "#5aa8e0", outfit: "#3e5d48", outfitDark: "#29402f", accent: "#e0aa4a", trim: "#6c9a72" }
+    },
+    warden: {
+        name: "세레스 아르덴", role: "결계술사", unit: "왕립 마도원 파견",
+        joinWave: 35,
+        bio: "에테르 광맥을 지키라는 명령으로 파견된 마도원 결계술사. 차분하고 상냥하지만, 본국이 광맥을 왜 그렇게 아끼는지는 말해 주지 않는다.",
+        effect: "결계로 요새가 받는 피해를 줄인다. 마력 구체는 공중 적도 맞히고 방어를 무시한다.",
+        attack: { damage: 14, rate: 0.9, range: 190, kind: "orb" },
+        fortGuard: 0.10, fortGuardPerLv: 0.015, fortGuardMax: 0.45,
+        colors: { hair: "#f3d88a", hairDark: "#c9a35a", eye: "#8f6be0", outfit: "#e9e6f5", outfitDark: "#b8b2d6", accent: "#3e6fd0", trim: "#58f1d8" }
     }
 };
-const HERO_ORDER = ["engineer", "gunner", "alchemist"];
+const HERO_ORDER = ["engineer", "gunner", "alchemist", "quartermaster", "marksman", "warden"];
+const HERO_SLOTS_PER_FLOOR = 2;     // 층마다 영웅 자리 2개 (왼쪽, 오른쪽)
 
 function heroUpgradeCost(lv) {
     return { gold: Math.floor(80 * Math.pow(1.28, lv - 1)), ether: Math.floor(15 * Math.pow(lv, 1.35)) };
@@ -144,22 +177,15 @@ const SKILLS = {
 };
 const SKILL_ORDER = ["barrage", "overdrive", "repair"];
 
-// ---------- 장 구성 ----------
-const CHAPTERS = [
-    { name: "1장 교두보", from: 1,  to: 15, supply: 0.5 },
-    { name: "2장 자립",   from: 16, to: 30, supply: 0 },
-    { name: "무한 방어",  from: 31, to: 1e9, supply: 0 }
-];
-function chapterOf(w) {
-    for (let i = 0; i < CHAPTERS.length; i++) {
-        if (w >= CHAPTERS[i].from && w <= CHAPTERS[i].to) return CHAPTERS[i];
-    }
-    return CHAPTERS[CHAPTERS.length - 1];
-}
+// ---------- 무한 방어 초반 보급 ----------
+// 15웨이브까지는 본국 보급으로 웨이브 클리어 보상이 늘어난다
+const INFINITE_SUPPLY_UNTIL = 15;
+const INFINITE_SUPPLY = 0.5;
 
-// 웨이브 클리어 보상
-function waveClearGold(w)  { return Math.floor(18 * waveGoldMult(w) * (1 + chapterOf(w).supply)); }
-function waveClearSteel(w) { return 2 + Math.floor(w / 2) + (w % 10 == 0 ? 15 : 0); }
+// 웨이브 클리어 기본 보상 (w: 난이도 단계)
+function waveClearGold(w)  { return Math.floor(18 * waveGoldMult(w)); }
+function waveClearSteel(w) { return 2 + Math.floor(w / 2); }
+const BOSS_CLEAR_STEEL = 15;
 
 // 꺼둔 동안 보상: 최대 12시간, 금은 최근 웨이브 수입의 일부
 const OFFLINE_MAX_SEC = 12 * 3600;
@@ -217,7 +243,29 @@ const STORY = {
         ["gunner", "보고드립니다. 현재 병력과 시설은… 편제상 여단이지만, 실제로는 사단급입니다."],
         ["engineer", "본국에서 감찰관을 보낸다는 소문도 있어요. 괜찮을까요?"],
         ["alchemist", "괜찮을 리가요. 그래도 재밌어지겠네요."],
-        ["narrator", "1차 버전의 이야기는 여기까지. 3장 '군벌'은 다음 업데이트에서 이어진다. 그동안 무한 방어로 요새를 계속 키울 수 있다."]
+        ["narrator", "캠페인의 이야기는 여기까지. 3장 '군벌'은 다음 업데이트에서 이어진다."]
+    ]},
+    quartermaster_join: { title: "현지 조달", lines: [
+        ["hq", "[본국 전문] 교두보는 여단 자체 보급 체계를 편성할 것. 이상."],
+        ["quartermaster", "여단 보급장교 한나 크로이츠입니다! 오늘부터 금고와 창고는 제가 관리할게요."],
+        ["quartermaster", "마물이 떨어뜨리는 마정석, 이거 전부 돈이에요. 한 알도 허투루 안 씁니다."],
+        ["engineer", "저… 한나 씨, 제 부품 예산은요?"],
+        ["quartermaster", "엘라 씨 예산은 지난달에 이미 다 쓰셨어요."],
+        ["narrator", "한나가 배치되어 있으면 금을 더 벌고, 스킬을 더 자주 쓸 수 있다."]
+    ]},
+    marksman_join: { title: "단 한 명의 정찰대", lines: [
+        ["narrator", "포탈 북쪽 숲으로 나갔던 정찰대가 돌아왔다. 대원은 단 한 명이었다."],
+        ["marksman", "정찰대 시엘 그레이. 보고합니다. 북쪽 능선에 여왕급 둥지."],
+        ["gunner", "혼자 살아 돌아왔나? 나머지 대원은?"],
+        ["marksman", "제가 정찰대입니다. 처음부터 한 명이었어요."],
+        ["marksman", "제일 큰 놈은 제가 맡겠습니다. 조준경에 들어온 건 놓치지 않아요."]
+    ]},
+    warden_join: { title: "결계술사", lines: [
+        ["hq", "[본국 전문] 왕립 마도원 결계술사 1명 파견. 교두보 에테르 광맥 보호를 최우선으로 할 것."],
+        ["warden", "마도원 결계술사 세레스 아르덴이에요. 이 광맥, 본국은 생각보다 훨씬 중요하게 보고 있어요."],
+        ["alchemist", "어머, 감시하러 오신 거죠?"],
+        ["warden", "…지키러 온 거예요. 요새도, 여러분도."],
+        ["narrator", "세레스의 결계는 요새가 받는 피해를 줄여 준다."]
     ]}
 };
 
@@ -226,5 +274,74 @@ const SPEAKERS = {
     hq: { name: "본국 사령부" },
     engineer: { name: "엘라" },
     gunner: { name: "카트린" },
-    alchemist: { name: "루미에" }
+    alchemist: { name: "루미에" },
+    quartermaster: { name: "한나" },
+    marksman: { name: "시엘" },
+    warden: { name: "세레스" }
 };
+
+// ================================================================
+//  작전 캠페인
+//
+//  작전마다 금, 포대 레벨, 증축을 0부터 다시 쌓는다. 무한 방어와는 세이브가 완전히 따로다.
+//  rounds: 라운드 수, lv0/step: 라운드 r의 난이도 = lv0 + (r-1) × step
+//  boss: 마지막 라운드에 보스, floors: 증축 한도, turrets: 쓸 수 있는 포대, unlocked: 처음부터 풀린 포대
+//  start: 시작 자원, supply: 라운드 보상 추가 비율(본국 보급), factory: 공장 건설 가능
+//  join: 이 작전에서 합류하는 영웅, before/after: 작전 앞뒤 스토리
+// ================================================================
+const CAMPAIGN_RESERVES = 2;      // 작전마다 다시 도전할 수 있는 횟수 (예비대)
+// 작전은 짧아서 증축이 더 싸고, 공장은 전투 중에만 돌아서 더 빨리 돈다
+const CAMP_FLOOR_COST = [null, null, { gold: 150, steel: 20 }, { gold: 900, steel: 60 }];
+const CAMP_FACTORY_MULT = 6;
+const CAMP_STEEL_MULT = 2;          // 라운드 클리어 강철 배율
+const CAMP_BOSS_HP = 0.6;           // 작전의 보스 체력·공격력 배율 (재도전 횟수가 정해져 있어서 조금 약하게)
+const CAMP_BOSS_DPS = 0.75;
+
+const CAMPAIGN_CHAPTERS = [
+    { id: 1, name: "1장 교두보", desc: "포탈 앞 교두보 요새에 부임한 여단장. 본국 보급을 받으며 첫 방어선을 세운다." },
+    { id: 2, name: "2장 자립",   desc: "본국 보급이 끊겼다. 현지에서 자원을 조달해 살아남아야 한다." }
+];
+
+const OPERATIONS = [
+    { id: "1-1", chapter: 1, name: "포탈 너머", rounds: 5, lv0: 1, step: 1, boss: false, floors: 1,
+      turrets: ["gatling"], unlocked: ["gatling"], start: { gold: 30, steel: 0, ether: 10 }, supply: 0.5, factory: false,
+      join: ["engineer"], before: ["before_1"], after: [],
+      brief: "교두보 요새 첫 방어전. 개틀링 한 문으로 마수 무리를 막아라." },
+    { id: "1-2", chapter: 1, name: "포병장 부임", rounds: 7, lv0: 2, step: 1.4, boss: false, floors: 2,
+      turrets: ["gatling", "mortar"], unlocked: ["gatling"], start: { gold: 50, steel: 15, ether: 15 }, supply: 0.5, factory: false,
+      join: ["gunner"], before: ["before_5"], after: [],
+      brief: "포병대가 도착했다. 강철을 모아 연금 박격포를 해금하고 2층으로 증축하라." },
+    { id: "1-3", chapter: 1, name: "하늘의 그림자", rounds: 8, lv0: 3, step: 1, boss: true, floors: 2,
+      turrets: ["gatling", "mortar"], unlocked: ["gatling"], start: { gold: 60, steel: 20, ether: 20 }, supply: 0.5, factory: false,
+      join: [], before: ["before_10"], after: [],
+      brief: "마지막 라운드에 와이번 여왕이 온다. 하늘을 칠 수 있는 건 개틀링뿐이다." },
+    { id: "1-4", chapter: 1, name: "수상한 연금술사", rounds: 9, lv0: 4, step: 1.8, boss: false, floors: 3,
+      turrets: ["gatling", "mortar", "fieldgun"], unlocked: ["gatling"], start: { gold: 80, steel: 60, ether: 25 }, supply: 0.5, factory: false,
+      join: ["alchemist"], before: ["before_12"], after: ["after_15"],
+      brief: "왕립 연금원에서 연구원이 왔다. 마도 야포까지 동원해 1장의 마지막 방어전을 버텨라." },
+    { id: "2-1", chapter: 2, name: "현지 조달", rounds: 9, lv0: 5, step: 1.9, boss: false, floors: 3,
+      turrets: ["gatling", "mortar", "fieldgun"], unlocked: ["gatling"], start: { gold: 100, steel: 70, ether: 25 }, supply: 0, factory: true,
+      join: ["quartermaster"], before: ["quartermaster_join"], after: [],
+      brief: "보급이 끊겼다. 보급장교 한나와 함께 공장을 세우고 스스로 버텨라." },
+    { id: "2-2", chapter: 2, name: "여왕의 짝", rounds: 10, lv0: 6, step: 1.3, boss: true, floors: 3,
+      turrets: ["gatling", "mortar", "fieldgun", "coil"], unlocked: ["gatling"], start: { gold: 120, steel: 80, ether: 30 }, supply: 0, factory: true,
+      join: ["marksman"], before: ["marksman_join", "before_20"], after: [],
+      brief: "정찰대가 여왕급 둥지를 찾았다. 에테르 코일까지 써서 더 큰 여왕을 잡아라." },
+    { id: "2-3", chapter: 2, name: "결계", rounds: 10, lv0: 7, step: 1.5, boss: false, floors: 3,
+      turrets: ["gatling", "mortar", "fieldgun", "coil"], unlocked: ["gatling"], start: { gold: 140, steel: 90, ether: 30 }, supply: 0, factory: true,
+      join: ["warden"], before: ["warden_join"], after: [],
+      brief: "마도원 결계술사가 합류했다. 결계로 요새를 지키며 점점 거세지는 공세를 막아라." },
+    { id: "2-4", chapter: 2, name: "교두보 최후의 시험", rounds: 12, lv0: 6, step: 1.15, boss: true, floors: 3,
+      turrets: ["gatling", "mortar", "fieldgun", "coil"], unlocked: ["gatling"], start: { gold: 160, steel: 100, ether: 35 }, supply: 0, factory: true,
+      join: [], before: ["before_30"], after: ["after_30"],
+      brief: "이 일대의 마물이 전부 모이고 있다. 여섯 영웅을 모두 배치해 교두보를 지켜라." }
+];
+
+function findOperation(id) {
+    for (let i = 0; i < OPERATIONS.length; i++) if (OPERATIONS[i].id == id) return OPERATIONS[i];
+    return null;
+}
+function operationIndex(id) {
+    for (let i = 0; i < OPERATIONS.length; i++) if (OPERATIONS[i].id == id) return i;
+    return -1;
+}

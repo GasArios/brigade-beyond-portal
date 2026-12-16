@@ -33,7 +33,9 @@ function initBattle() {
         skillCd: { barrage: 0, overdrive: 0, repair: 0 },
         turretState: [], heroCd: {}, heroAtkAnim: {},
         boss: null, waveTime: 0, goldThisWave: 0, nextId: 1,
-        floorDmg: [0, 0, 0], floorRate: [0, 0, 0], allDmg: 0,
+        level: 1, bossWave: false,          // 이번 웨이브의 난이도 단계와 보스 여부 (mode.js 가 정한다)
+        floorDmg: [0, 0, 0], floorRate: [0, 0, 0], floorRange: [0, 0, 0], allDmg: 0,
+        fortGuard: 0, goldBonus: 0, skillCdr: 0,
         paused: false
     };
     for (let f = 0; f < MAX_FLOORS; f++) {
@@ -58,11 +60,13 @@ function prepareWave() {
     B.goldThisWave = 0;
     B.overdriveT = 0;
     B.packLeft = 0;
-    buildSpawnQueue(S.wave);
+    B.level = waveLevel();
+    B.bossWave = isBossWave();
+    buildSpawnQueue(B.level, B.bossWave);
 }
 
-function buildSpawnQueue(w) {
-    let comp = waveComposition(w);
+function buildSpawnQueue(w, boss) {
+    let comp = waveComposition(w, boss);
     let total = 0;
     for (let i = 0; i < comp.length; i++) if (comp[i][0] != "queen") total += comp[i][1];
     // 너무 많으면 부대 단위로 묶는다
@@ -110,13 +114,14 @@ function nextSpawnZ() {
 function spawnEnemy(u) {
     const def = ENEMIES[u.type];
     const fr = SPR.enemy[u.type][0];
-    const w = S.wave;
+    const w = B.level;
     let e = {
         id: B.nextId++, type: u.type, def: def, squad: u.squad,
         w: fr.w, h: fr.h,
         x: Math.max(VIEW.w + 6, ENGAGE_X + 10) + rand(0, 20),
         z: 0.5, alt: 0,
-        maxHp: def.hp * waveHpMult(w) * u.squad,
+        maxHp: def.hp * waveHpMult(w) * u.squad * ((def.boss && MODE == "camp") ? CAMP_BOSS_HP : 1),
+        dpsMult: (def.boss && MODE == "camp") ? CAMP_BOSS_DPS : 1,
         speed: def.speed * rand(0.9, 1.1),
         anim: rand(0, 2), flash: 0, flashCd: 0, slowT: 0, slowAmt: 0,
         atkT: rand(0, 1), healT: rand(0, 2),
@@ -152,13 +157,40 @@ function worldDist2(ax, az, aalt, bx, bz, balt) {
 function enemyWorldCenter(e) { return { x: e.x + e.w / 2, z: e.z, alt: e.alt + e.h / 2 }; }
 
 // ---------- 능력치 계산 ----------
+// 영웅은 요새에 배치되어 있어야 효과를 준다
+function heroDeployed(id) {
+    let hs = S.heroes[id];
+    return hs.joined && hs.floor >= 0 && hs.floor < S.floors;
+}
+
 function computeBonuses() {
-    for (let f = 0; f < MAX_FLOORS; f++) { B.floorDmg[f] = 0; B.floorRate[f] = 0; }
-    B.allDmg = 0;
-    let eng = S.heroes.engineer, gun = S.heroes.gunner;
-    if (eng.joined && eng.floor >= 0) B.floorRate[eng.floor] += HEROES.engineer.floorRate + HEROES.engineer.floorRatePerLv * (eng.lv - 1);
-    if (gun.joined && gun.floor >= 0) B.floorDmg[gun.floor] += HEROES.gunner.floorDmg + HEROES.gunner.floorDmgPerLv * (gun.lv - 1);
-    if (gun.joined) B.allDmg += HEROES.gunner.allDmgPerLv * gun.lv;
+    for (let f = 0; f < MAX_FLOORS; f++) { B.floorDmg[f] = 0; B.floorRate[f] = 0; B.floorRange[f] = 0; }
+    B.allDmg = 0; B.fortGuard = 0; B.goldBonus = 0; B.skillCdr = 0;
+    let hs;
+    if (heroDeployed("engineer")) {
+        hs = S.heroes.engineer;
+        B.floorRate[hs.floor] += HEROES.engineer.floorRate + HEROES.engineer.floorRatePerLv * (hs.lv - 1);
+    }
+    if (heroDeployed("gunner")) {
+        hs = S.heroes.gunner;
+        B.floorDmg[hs.floor] += HEROES.gunner.floorDmg + HEROES.gunner.floorDmgPerLv * (hs.lv - 1);
+        B.allDmg += HEROES.gunner.allDmgPerLv * hs.lv;
+    }
+    if (heroDeployed("marksman")) {
+        hs = S.heroes.marksman;
+        B.floorRange[hs.floor] += HEROES.marksman.floorRange + HEROES.marksman.floorRangePerLv * (hs.lv - 1);
+    }
+    if (heroDeployed("warden")) {
+        const H = HEROES.warden;
+        hs = S.heroes.warden;
+        B.fortGuard = Math.min(H.fortGuardMax, H.fortGuard + H.fortGuardPerLv * (hs.lv - 1));
+    }
+    if (heroDeployed("quartermaster")) {
+        const H = HEROES.quartermaster;
+        hs = S.heroes.quartermaster;
+        B.goldBonus = H.goldBonus + H.goldBonusPerLv * (hs.lv - 1);
+        B.skillCdr = H.skillCdr;
+    }
 }
 
 function turretDamage(type, f) {
@@ -209,14 +241,19 @@ function updateBattle(dt) {
     } else if (B.phase == "cleared") {
         B.timer -= dt;
         if (B.timer <= 0) {
-            S.wave++;
-            if (typeof onWaveAdvance == "function") onWaveAdvance(S.wave);
-            prepareWave();
+            // 캠페인 마지막 라운드면 작전 끝 (B.phase 가 "done" 으로 바뀐다)
+            if (afterWaveCleared()) {
+                S.wave++;
+                if (typeof onWaveAdvance == "function") onWaveAdvance(S.wave);
+                prepareWave();
+            }
         }
     } else if (B.phase == "failed") {
         B.timer -= dt;
         updateEnemies(dt * 0.3);
-        if (B.timer <= 0) prepareWave();
+        if (B.timer <= 0) {
+            if (afterWaveFailed()) prepareWave();
+        }
     }
 
     updateProjectiles(dt);
@@ -234,7 +271,8 @@ function updateSpawning(dt) {
 }
 
 function updateEnemies(dt) {
-    const w = S.wave;
+    const w = B.level;
+    const guard = 1 - B.fortGuard;          // 결계: 요새가 받는 피해 감소
     for (let i = 0; i < B.enemies.length; i++) {
         let e = B.enemies[i];
         if (e.flash > 0) e.flash -= dt;
@@ -251,7 +289,7 @@ function updateEnemies(dt) {
         } else {
             // 공격
             e.anim += dt * (e.def.air ? 5 : 2);
-            let dps = e.def.dps * waveDpsMult(w) * e.squad;
+            let dps = e.def.dps * waveDpsMult(w) * e.squad * e.dpsMult * guard;
             if (e.def.ranged) {
                 e.atkT -= dt;
                 if (e.atkT <= 0) {
@@ -332,8 +370,8 @@ function dealDamage(e, dmg, pierce, showText, color) {
 }
 
 function killEnemy(e) {
-    const w = S.wave;
-    let gold = e.def.gold * waveGoldMult(w) * e.squad;
+    const w = B.level;
+    let gold = e.def.gold * waveGoldMult(w) * e.squad * (1 + B.goldBonus);
     S.gold += gold;
     B.goldThisWave += gold;
     S.stats.kills += e.squad;
@@ -382,7 +420,7 @@ function updateTurrets(dt) {
             const T = TURRETS[type];
             let p = turretPivot(f, s);
             let tw = turretWorld(f, s);
-            let target = findTarget(tw.x, tw.z, tw.alt, T.range, T.air, true);
+            let target = findTarget(tw.x, tw.z, tw.alt, T.range * (1 + B.floorRange[f]), T.air, true);
             if (target) {
                 let c = enemyCenter(target);
                 let want = Math.atan2(c.y - p.y, c.x - p.x);
@@ -465,26 +503,41 @@ function launchArc(kind, sx, sy, wx, wz, T, dmg, splash, slow, alt) {
 }
 
 // ---------- 영웅 ----------
+// 가장 강한 적 (최대 체력이 가장 큰 적. 보스가 있으면 보스)
+function findStrongest(px, pz, palt, range) {
+    let best = null, bestHp = -1;
+    let r2 = range * range;
+    for (let i = 0; i < B.enemies.length; i++) {
+        let e = B.enemies[i];
+        if (e.hp <= 0) continue;
+        let c = enemyWorldCenter(e);
+        if (worldDist2(c.x, c.z, c.alt, px, pz, palt) > r2) continue;
+        let score = e.maxHp + (e.def.boss ? 1e12 : 0);
+        if (score > bestHp) { bestHp = score; best = e; }
+    }
+    return best;
+}
+
 function updateHeroes(dt) {
     for (let i = 0; i < HERO_ORDER.length; i++) {
         let id = HERO_ORDER[i];
+        if (!heroDeployed(id)) continue;
         let hs = S.heroes[id];
-        if (!hs.joined || hs.floor < 0 || hs.floor >= S.floors) continue;
         const H = HEROES[id];
         if (id == "engineer") {
             B.fortHp = Math.min(B.fortMax, B.fortHp + B.fortMax * H.repairPerLv * hs.lv * dt);
         }
         B.heroCd[id] -= dt;
         if (B.heroCd[id] > 0) continue;
-        let p = heroPos(hs.floor);
-        let hx = p.x + 14, hy = p.y - 12;                       // 화면 위치 (발코니)
+        let p = heroPos(hs.floor, hs.slot);
+        let hx = p.x + 20, hy = p.y - 12;                       // 화면 위치 (발코니, 손 높이)
         let hwx = hx, hwz = 0.05, hwalt = VIEW.ground - hy;      // 세계 위치 (앞면이라 깊이 0 근처)
         const A = H.attack;
-        let target = findTarget(hwx, hwz, hwalt, A.range, true, true);
+        let target = (A.kind == "snipe") ? findStrongest(hwx, hwz, hwalt, A.range) : findTarget(hwx, hwz, hwalt, A.range, true, true);
         if (!target) continue;
         B.heroCd[id] = 1 / A.rate;
         B.heroAtkAnim[id] = 0.18;
-        let dmg = A.damage * heroAttackMult(hs.lv) * Math.pow(waveHpMult(Math.max(1, S.wave - 2)), 0.5);
+        let dmg = A.damage * heroAttackMult(hs.lv) * Math.pow(waveHpMult(Math.max(1, B.level - 2)), 0.5);
         let c = enemyCenter(target);
         if (A.kind == "bolt") {
             addLine(hx, hy, c.x, c.y, "#ffd27a", 0.06);
@@ -493,6 +546,20 @@ function updateHeroes(dt) {
             addLine(hx, hy, c.x, c.y, "#ffffff", 0.07);
             addParticle(hx + 2, hy, 0, 0, 0.06, "#fff3c4", 2, 0, "flash");
             dealDamage(target, dmg, true, true, "#ffffff");
+        } else if (A.kind == "snipe") {
+            addLine(hx, hy, c.x, c.y, "#9fe0ff", 0.12);
+            addLine(hx, hy, c.x, c.y, "#ffffff", 0.05);
+            addParticle(hx + 3, hy, 0, 0, 0.08, "#e0fffb", 3, 0, "flash");
+            addParticle(c.x, c.y, 0, 0, 0.12, "#9fe0ff", 4, 0, "ring");
+            dealDamage(target, dmg, true, true, "#9fe0ff");
+        } else if (A.kind == "orb") {
+            addLine(hx, hy, c.x, c.y, "#58f1d8", 0.1, true);
+            addParticle(c.x, c.y, 0, 0, 0.25, "#9cc4ff", 5, 0, "ring");
+            dealDamage(target, dmg, true, false);
+        } else if (A.kind == "pistol") {
+            addLine(hx, hy, c.x, c.y, "#ffe9a8", 0.05);
+            addParticle(hx + 1, hy, 0, 0, 0.05, "#fff3c4", 1, 0, "flash");
+            dealDamage(target, dmg, false, false);
         } else if (A.kind == "flask") {
             let lead = target.def.air ? 0 : target.speed * 0.8;
             let alt = target.def.air ? target.alt + target.h / 2 : 3;
@@ -552,7 +619,7 @@ function updateProjectiles(dt) {
             if (Math.random() < 0.8) addParticle(p.sx, p.sy, rand(-5, 5), rand(-5, 5), 0.25, "#ff7a3c", 1, 0, "spark", "#7a2a1a");
             if (p.sx <= p.tx || p.life <= 0) {
                 remove = true;
-                if (B.phase == "fight") B.fortHp -= p.dmg;
+                if (B.phase == "fight") B.fortHp -= p.dmg * (1 - B.fortGuard);
                 explosion(p.sx, p.sy, p.big ? 14 : 8, 0);
             }
         } else if (p.kind == "barrage") {
@@ -640,15 +707,16 @@ function ambientEffects(dt) {
 
 // ---------- 웨이브 결과 ----------
 function waveCleared() {
-    const w = S.wave;
-    let gold = waveClearGold(w), steel = waveClearSteel(w);
+    const w = B.level;
+    let gold = Math.floor(waveClearGold(w) * (1 + supplyBonus() + B.goldBonus));
+    let steel = waveClearSteel(w) * (MODE == "camp" ? CAMP_STEEL_MULT : 1) + (B.bossWave ? BOSS_CLEAR_STEEL : 0);
     S.gold += gold; S.steel += steel;
     B.goldThisWave += gold;
-    S.bestWave = Math.max(S.bestWave, w);
+    S.bestWave = Math.max(S.bestWave, S.wave);
     S.lastWaveGoldPerSec = B.goldThisWave / Math.max(15, B.waveTime + 4);
     B.phase = "cleared";
     B.timer = 2.0;
-    if (typeof onWaveCleared == "function") onWaveCleared(w, gold, steel);
+    if (typeof onWaveCleared == "function") onWaveCleared(S.wave, gold, steel);
 }
 
 function waveFailed() {
@@ -656,6 +724,7 @@ function waveFailed() {
     B.phase = "failed";
     B.timer = 3.0;
     S.stats.fails++;
+    noteWaveFailed();
     B.shake = 4;
     for (let k = 0; k < 5; k++) explosion(FORT_X + rand(10, 60), VIEW.ground - rand(10, 20 + S.floors * 25), 16, k * 0.1);
     if (typeof onWaveFailed == "function") onWaveFailed(S.wave);
@@ -670,7 +739,7 @@ function useSkill(id) {
     if (!canUseSkill(id)) return false;
     const K = SKILLS[id];
     S.ether -= K.ether;
-    B.skillCd[id] = K.cooldown;
+    B.skillCd[id] = K.cooldown * (1 - B.skillCdr);
     if (id == "barrage") {
         // 적이 많이 모인 곳(가로 위치와 깊이의 평균)에 포탄을 쏟아붓는다
         let sx = 0, sz = 0, n = 0;
