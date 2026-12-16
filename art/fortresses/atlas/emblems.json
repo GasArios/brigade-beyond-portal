@@ -1,0 +1,115 @@
+{
+  "image": "emblems.png",
+  "frames": [
+    {
+      "id": 0,
+      "name": "교두보 요새",
+      "key": "bridgehead",
+      "x": 0,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "file": "icons/00-bridgehead.png"
+    },
+    {
+      "id": 1,
+      "name": "에테르 첨탑",
+      "key": "aether-spire",
+      "x": 32,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "file": "icons/01-aether-spire.png"
+    },
+    {
+      "id": 2,
+      "name": "황금사자성",
+      "key": "golden-lion",
+      "x": 64,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "file": "icons/02-golden-lion.png"
+    },
+    {
+      "id": 3,
+      "name": "녹무 연금원",
+      "key": "green-mist",
+      "x": 96,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "file": "icons/03-green-mist.png"
+    },
+    {
+      "id": 4,
+      "name": "진홍 성채",
+      "key": "crimson-keep",
+      "x": 128,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "file": "icons/04-crimson-keep.png"
+    },
+    {
+      "id": 5,
+      "name": "월백 결계탑",
+      "key": "moonward",
+      "x": 160,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "file": "icons/05-moonward.png"
+    },
+    {
+      "id": 6,
+      "name": "태엽 지휘소",
+      "key": "clockwork-command",
+      "x": 192,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "file": "icons/06-clockwork-command.png"
+    },
+    {
+      "id": 7,
+      "name": "여단 사령부",
+      "key": "brigade-hq",
+      "x": 224,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "file": "icons/07-brigade-hq.png"
+    },
+    {
+      "id": 8,
+      "name": "황동 시계탑",
+      "key": "brass-clocktower",
+      "x": 256,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "file": "icons/08-brass-clocktower.png"
+    },
+    {
+      "id": 9,
+      "name": "만군의 병영",
+      "key": "legion-barracks",
+      "x": 288,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "file": "icons/09-legion-barracks.png"
+    },
+    {
+      "id": 10,
+      "name": "철갑 기관성",
+      "key": "iron-engine",
+      "x": 320,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "file": "icons/10-iron-engine.png"
+    }
+  ]
+}

@@ -1,0 +1,1912 @@
+{
+  "image": "fortress-atlas.png",
+  "width": 1232,
+  "height": 576,
+  "columns": 11,
+  "rows": 3,
+  "cell": {
+    "w": 112,
+    "h": 192
+  },
+  "anchor": {
+    "x": 8,
+    "y": 180
+  },
+  "floorHeight": 30,
+  "heroSize": 26,
+  "frames": [
+    {
+      "id": 0,
+      "key": "bridgehead",
+      "name": "교두보 요새",
+      "floors": 1,
+      "x": 0,
+      "y": 0,
+      "w": 112,
+      "h": 192,
+      "bounds": {
+        "x": 9,
+        "y": 93,
+        "w": 78,
+        "h": 88
+      },
+      "file": "png/00-bridgehead-1f.png",
+      "layers": {
+        "building": "png/00-bridgehead-1f.png"
+      },
+      "heroes": [
+        {
+          "left": 16,
+          "footY": 163
+        },
+        {
+          "left": 42,
+          "footY": 163
+        }
+      ],
+      "mounts": [
+        {
+          "x": 74,
+          "y": 141
+        },
+        {
+          "x": 80,
+          "y": 123
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "key": "aether-spire",
+      "name": "에테르 첨탑",
+      "floors": 1,
+      "x": 112,
+      "y": 0,
+      "w": 112,
+      "h": 192,
+      "bounds": {
+        "x": 10,
+        "y": 81,
+        "w": 77,
+        "h": 101
+      },
+      "file": "png/01-aether-spire-1f.png",
+      "layers": {
+        "building": "png/01-aether-spire-1f.png"
+      },
+      "heroes": [
+        {
+          "left": 16,
+          "footY": 163
+        },
+        {
+          "left": 42,
+          "footY": 163
+        }
+      ],
+      "mounts": [
+        {
+          "x": 74,
+          "y": 141
+        },
+        {
+          "x": 80,
+          "y": 123
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "key": "golden-lion",
+      "name": "황금사자성",
+      "floors": 1,
+      "x": 224,
+      "y": 0,
+      "w": 112,
+      "h": 192,
+      "bounds": {
+        "x": 9,
+        "y": 73,
+        "w": 78,
+        "h": 108
+      },
+      "file": "png/02-golden-lion-1f.png",
+      "layers": {
+        "fx": "layers/02-golden-lion-1f-fx.png",
+        "building": "layers/02-golden-lion-1f-building.png"
+      },
+      "heroes": [
+        {
+          "left": 16,
+          "footY": 163
+        },
+        {
+          "left": 42,
+          "footY": 163
+        }
+      ],
+      "mounts": [
+        {
+          "x": 74,
+          "y": 141
+        },
+        {
+          "x": 80,
+          "y": 123
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "key": "green-mist",
+      "name": "녹무 연금원",
+      "floors": 1,
+      "x": 336,
+      "y": 0,
+      "w": 112,
+      "h": 192,
+      "bounds": {
+        "x": 9,
+        "y": 82,
+        "w": 78,
+        "h": 99
+      },
+      "file": "png/03-green-mist-1f.png",
+      "layers": {
+        "fx": "layers/03-green-mist-1f-fx.png",
+        "building": "layers/03-green-mist-1f-building.png"
+      },
+      "heroes": [
+        {
+          "left": 16,
+          "footY": 163
+        },
+        {
+          "left": 42,
+          "footY": 163
+        }
+      ],
+      "mounts": [
+        {
+          "x": 74,
+          "y": 141
+        },
+        {
+          "x": 80,
+          "y": 123
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "key": "crimson-keep",
+      "name": "진홍 성채",
+      "floors": 1,
+      "x": 448,
+      "y": 0,
+      "w": 112,
+      "h": 192,
+      "bounds": {
+        "x": 8,
+        "y": 81,
+        "w": 79,
+        "h": 101
+      },
+      "file": "png/04-crimson-keep-1f.png",
+      "layers": {
+        "building": "png/04-crimson-keep-1f.png"
+      },
+      "heroes": [
+        {
+          "left": 16,
+          "footY": 163
+        },
+        {
+          "left": 42,
+          "footY": 163
+        }
+      ],
+      "mounts": [
+        {
+          "x": 74,
+          "y": 141
+        },
+        {
+          "x": 80,
+          "y": 123
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "key": "moonward",
+      "name": "월백 결계탑",
+      "floors": 1,
+      "x": 560,
+      "y": 0,
+      "w": 112,
+      "h": 192,
+      "bounds": {
+        "x": 9,
+        "y": 81,
+        "w": 100,
+        "h": 100
+      },
+      "file": "png/05-moonward-1f.png",
+      "layers": {
+        "fx": "layers/05-moonward-1f-fx.png",
+        "building": "layers/05-moonward-1f-building.png"
+      },
+      "heroes": [
+        {
+          "left": 16,
+          "footY": 163
+        },
+        {
+          "left": 42,
+          "footY": 163
+        }
+      ],
+      "mounts": [
+        {
+          "x": 74,
+          "y": 141
+        },
+        {
+          "x": 80,
+          "y": 123
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "key": "clockwork-command",
+      "name": "태엽 지휘소",
+      "floors": 1,
+      "x": 672,
+      "y": 0,
+      "w": 112,
+      "h": 192,
+      "bounds": {
+        "x": 9,
+        "y": 73,
+        "w": 78,
+        "h": 108
+      },
+      "file": "png/06-clockwork-command-1f.png",
+      "layers": {
+        "building": "png/06-clockwork-command-1f.png"
+      },
+      "heroes": [
+        {
+          "left": 16,
+          "footY": 163
+        },
+        {
+          "left": 42,
+          "footY": 163
+        }
+      ],
+      "mounts": [
+        {
+          "x": 74,
+          "y": 141
+        },
+        {
+          "x": 80,
+          "y": 123
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "key": "brigade-hq",
+      "name": "여단 사령부",
+      "floors": 1,
+      "x": 784,
+      "y": 0,
+      "w": 112,
+      "h": 192,
+      "bounds": {
+        "x": 9,
+        "y": 68,
+        "w": 78,
+        "h": 113
+      },
+      "file": "png/07-brigade-hq-1f.png",
+      "layers": {
+        "building": "png/07-brigade-hq-1f.png"
+      },
+      "heroes": [
+        {
+          "left": 16,
+          "footY": 163
+        },
+        {
+          "left": 42,
+          "footY": 163
+        },
+        {
+          "left": 16,
+          "footY": 133,
+          "extra": true
+        },
+        {
+          "left": 42,
+          "footY": 133,
+          "extra": true
+        }
+      ],
+      "mounts": [
+        {
+          "x": 74,
+          "y": 141
+        },
+        {
+          "x": 80,
+          "y": 123
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "key": "brass-clocktower",
+      "name": "황동 시계탑",
+      "floors": 1,
+      "x": 896,
+      "y": 0,
+      "w": 112,
+      "h": 192,
+      "bounds": {
+        "x": 9,
+        "y": 77,
+        "w": 78,
+        "h": 104
+      },
+      "file": "png/08-brass-clocktower-1f.png",
+      "layers": {
+        "fx": "layers/08-brass-clocktower-1f-fx.png",
+        "building": "layers/08-brass-clocktower-1f-building.png"
+      },
+      "heroes": [
+        {
+          "left": 16,
+          "footY": 163
+        },
+        {
+          "left": 42,
+          "footY": 163
+        }
+      ],
+      "mounts": [
+        {
+          "x": 74,
+          "y": 141
+        },
+        {
+          "x": 80,
+          "y": 123
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "key": "legion-barracks",
+      "name": "만군의 병영",
+      "floors": 1,
+      "x": 1008,
+      "y": 0,
+      "w": 112,
+      "h": 192,
+      "bounds": {
+        "x": 9,
+        "y": 87,
+        "w": 78,
+        "h": 95
+      },
+      "file": "png/09-legion-barracks-1f.png",
+      "layers": {
+        "building": "png/09-legion-barracks-1f.png"
+      },
+      "heroes": [
+        {
+          "left": 16,
+          "footY": 163
+        },
+        {
+          "left": 42,
+          "footY": 163
+        }
+      ],
+      "mounts": [
+        {
+          "x": 74,
+          "y": 141
+        },
+        {
+          "x": 80,
+          "y": 123
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "key": "iron-engine",
+      "name": "철갑 기관성",
+      "floors": 1,
+      "x": 1120,
+      "y": 0,
+      "w": 112,
+      "h": 192,
+      "bounds": {
+        "x": 9,
+        "y": 77,
+        "w": 81,
+        "h": 106
+      },
+      "file": "png/10-iron-engine-1f.png",
+      "layers": {
+        "fx": "layers/10-iron-engine-1f-fx.png",
+        "building": "layers/10-iron-engine-1f-building.png"
+      },
+      "heroes": [
+        {
+          "left": 16,
+          "footY": 163
+        },
+        {
+          "left": 42,
+          "footY": 163
+        }
+      ],
+      "mounts": [
+        {
+          "x": 74,
+          "y": 141
+        },
+        {
+          "x": 80,
+          "y": 123
+        }
+      ]
+    },
+    {
+      "id": 0,
+      "key": "bridgehead",
+      "name": "교두보 요새",
+      "floors": 2,
+      "x": 0,
+      "y": 192,
+      "w": 112,
+      "h": 192,
+      "bounds": {
+        "x": 9,
+        "y": 61,
+        "w": 78,
+        "h": 120
+      },
+      "file": "png/00-bridgehead-2f.png",
+      "layers": {
+        "building": "png/00-bridgehead-2f.png"
+      },
+      "heroes": [
+        {
+          "left": 16,
+          "footY": 163
+        },
+        {
+          "left": 42,
+          "footY": 163
+        },
+        {
+          "left": 16,
+          "footY": 133
+        },
+        {
+          "left": 42,
+          "footY": 133
+        }
+      ],
+      "mounts": [
+        {
+          "x": 74,
+          "y": 141
+        },
+        {
+          "x": 80,
+          "y": 123
+        },
+        {
+          "x": 74,
+          "y": 111
+        },
+        {
+          "x": 80,
+          "y": 93
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "key": "aether-spire",
+      "name": "에테르 첨탑",
+      "floors": 2,
+      "x": 112,
+      "y": 192,
+      "w": 112,
+      "h": 192,
+      "bounds": {
+        "x": 10,
+        "y": 47,
+        "w": 77,
+        "h": 135
+      },
+      "file": "png/01-aether-spire-2f.png",
+      "layers": {
+        "building": "png/01-aether-spire-2f.png"
+      },
+      "heroes": [
+        {
+          "left": 16,
+          "footY": 163
+        },
+        {
+          "left": 42,
+          "footY": 163
+        },
+        {
+          "left": 16,
+          "footY": 133
+        },
+        {
+          "left": 42,
+          "footY": 133
+        }
+      ],
+      "mounts": [
+        {
+          "x": 74,
+          "y": 141
+        },
+        {
+          "x": 80,
+          "y": 123
+        },
+        {
+          "x": 74,
+          "y": 111
+        },
+        {
+          "x": 80,
+          "y": 93
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "key": "golden-lion",
+      "name": "황금사자성",
+      "floors": 2,
+      "x": 224,
+      "y": 192,
+      "w": 112,
+      "h": 192,
+      "bounds": {
+        "x": 9,
+        "y": 40,
+        "w": 78,
+        "h": 141
+      },
+      "file": "png/02-golden-lion-2f.png",
+      "layers": {
+        "fx": "layers/02-golden-lion-2f-fx.png",
+        "building": "layers/02-golden-lion-2f-building.png"
+      },
+      "heroes": [
+        {
+          "left": 16,
+          "footY": 163
+        },
+        {
+          "left": 42,
+          "footY": 163
+        },
+        {
+          "left": 16,
+          "footY": 133
+        },
+        {
+          "left": 42,
+          "footY": 133
+        }
+      ],
+      "mounts": [
+        {
+          "x": 74,
+          "y": 141
+        },
+        {
+          "x": 80,
+          "y": 123
+        },
+        {
+          "x": 74,
+          "y": 111
+        },
+        {
+          "x": 80,
+          "y": 93
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "key": "green-mist",
+      "name": "녹무 연금원",
+      "floors": 2,
+      "x": 336,
+      "y": 192,
+      "w": 112,
+      "h": 192,
+      "bounds": {
+        "x": 9,
+        "y": 51,
+        "w": 78,
+        "h": 130
+      },
+      "file": "png/03-green-mist-2f.png",
+      "layers": {
+        "fx": "layers/03-green-mist-2f-fx.png",
+        "building": "layers/03-green-mist-2f-building.png"
+      },
+      "heroes": [
+        {
+          "left": 16,
+          "footY": 163
+        },
+        {
+          "left": 42,
+          "footY": 163
+        },
+        {
+          "left": 16,
+          "footY": 133
+        },
+        {
+          "left": 42,
+          "footY": 133
+        }
+      ],
+      "mounts": [
+        {
+          "x": 74,
+          "y": 141
+        },
+        {
+          "x": 80,
+          "y": 123
+        },
+        {
+          "x": 74,
+          "y": 111
+        },
+        {
+          "x": 80,
+          "y": 93
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "key": "crimson-keep",
+      "name": "진홍 성채",
+      "floors": 2,
+      "x": 448,
+      "y": 192,
+      "w": 112,
+      "h": 192,
+      "bounds": {
+        "x": 8,
+        "y": 46,
+        "w": 79,
+        "h": 136
+      },
+      "file": "png/04-crimson-keep-2f.png",
+      "layers": {
+        "building": "png/04-crimson-keep-2f.png"
+      },
+      "heroes": [
+        {
+          "left": 16,
+          "footY": 163
+        },
+        {
+          "left": 42,
+          "footY": 163
+        },
+        {
+          "left": 16,
+          "footY": 133
+        },
+        {
+          "left": 42,
+          "footY": 133
+        }
+      ],
+      "mounts": [
+        {
+          "x": 74,
+          "y": 141
+        },
+        {
+          "x": 80,
+          "y": 123
+        },
+        {
+          "x": 74,
+          "y": 111
+        },
+        {
+          "x": 80,
+          "y": 93
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "key": "moonward",
+      "name": "월백 결계탑",
+      "floors": 2,
+      "x": 560,
+      "y": 192,
+      "w": 112,
+      "h": 192,
+      "bounds": {
+        "x": 9,
+        "y": 51,
+        "w": 99,
+        "h": 130
+      },
+      "file": "png/05-moonward-2f.png",
+      "layers": {
+        "fx": "layers/05-moonward-2f-fx.png",
+        "building": "layers/05-moonward-2f-building.png"
+      },
+      "heroes": [
+        {
+          "left": 16,
+          "footY": 163
+        },
+        {
+          "left": 42,
+          "footY": 163
+        },
+        {
+          "left": 16,
+          "footY": 133
+        },
+        {
+          "left": 42,
+          "footY": 133
+        }
+      ],
+      "mounts": [
+        {
+          "x": 74,
+          "y": 141
+        },
+        {
+          "x": 80,
+          "y": 123
+        },
+        {
+          "x": 74,
+          "y": 111
+        },
+        {
+          "x": 80,
+          "y": 93
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "key": "clockwork-command",
+      "name": "태엽 지휘소",
+      "floors": 2,
+      "x": 672,
+      "y": 192,
+      "w": 112,
+      "h": 192,
+      "bounds": {
+        "x": 9,
+        "y": 43,
+        "w": 78,
+        "h": 138
+      },
+      "file": "png/06-clockwork-command-2f.png",
+      "layers": {
+        "building": "png/06-clockwork-command-2f.png"
+      },
+      "heroes": [
+        {
+          "left": 16,
+          "footY": 163
+        },
+        {
+          "left": 42,
+          "footY": 163
+        },
+        {
+          "left": 16,
+          "footY": 133
+        },
+        {
+          "left": 42,
+          "footY": 133
+        }
+      ],
+      "mounts": [
+        {
+          "x": 74,
+          "y": 141
+        },
+        {
+          "x": 80,
+          "y": 123
+        },
+        {
+          "x": 74,
+          "y": 111
+        },
+        {
+          "x": 80,
+          "y": 93
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "key": "brigade-hq",
+      "name": "여단 사령부",
+      "floors": 2,
+      "x": 784,
+      "y": 192,
+      "w": 112,
+      "h": 192,
+      "bounds": {
+        "x": 9,
+        "y": 38,
+        "w": 78,
+        "h": 143
+      },
+      "file": "png/07-brigade-hq-2f.png",
+      "layers": {
+        "building": "png/07-brigade-hq-2f.png"
+      },
+      "heroes": [
+        {
+          "left": 16,
+          "footY": 163
+        },
+        {
+          "left": 42,
+          "footY": 163
+        },
+        {
+          "left": 16,
+          "footY": 133
+        },
+        {
+          "left": 42,
+          "footY": 133
+        },
+        {
+          "left": 16,
+          "footY": 103,
+          "extra": true
+        },
+        {
+          "left": 42,
+          "footY": 103,
+          "extra": true
+        }
+      ],
+      "mounts": [
+        {
+          "x": 74,
+          "y": 141
+        },
+        {
+          "x": 80,
+          "y": 123
+        },
+        {
+          "x": 74,
+          "y": 111
+        },
+        {
+          "x": 80,
+          "y": 93
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "key": "brass-clocktower",
+      "name": "황동 시계탑",
+      "floors": 2,
+      "x": 896,
+      "y": 192,
+      "w": 112,
+      "h": 192,
+      "bounds": {
+        "x": 9,
+        "y": 40,
+        "w": 78,
+        "h": 141
+      },
+      "file": "png/08-brass-clocktower-2f.png",
+      "layers": {
+        "fx": "layers/08-brass-clocktower-2f-fx.png",
+        "building": "layers/08-brass-clocktower-2f-building.png"
+      },
+      "heroes": [
+        {
+          "left": 16,
+          "footY": 163
+        },
+        {
+          "left": 42,
+          "footY": 163
+        },
+        {
+          "left": 16,
+          "footY": 133
+        },
+        {
+          "left": 42,
+          "footY": 133
+        }
+      ],
+      "mounts": [
+        {
+          "x": 74,
+          "y": 141
+        },
+        {
+          "x": 80,
+          "y": 123
+        },
+        {
+          "x": 74,
+          "y": 111
+        },
+        {
+          "x": 80,
+          "y": 93
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "key": "legion-barracks",
+      "name": "만군의 병영",
+      "floors": 2,
+      "x": 1008,
+      "y": 192,
+      "w": 112,
+      "h": 192,
+      "bounds": {
+        "x": 9,
+        "y": 49,
+        "w": 78,
+        "h": 133
+      },
+      "file": "png/09-legion-barracks-2f.png",
+      "layers": {
+        "building": "png/09-legion-barracks-2f.png"
+      },
+      "heroes": [
+        {
+          "left": 16,
+          "footY": 163
+        },
+        {
+          "left": 42,
+          "footY": 163
+        },
+        {
+          "left": 16,
+          "footY": 133
+        },
+        {
+          "left": 42,
+          "footY": 133
+        }
+      ],
+      "mounts": [
+        {
+          "x": 74,
+          "y": 141
+        },
+        {
+          "x": 80,
+          "y": 123
+        },
+        {
+          "x": 74,
+          "y": 111
+        },
+        {
+          "x": 80,
+          "y": 93
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "key": "iron-engine",
+      "name": "철갑 기관성",
+      "floors": 2,
+      "x": 1120,
+      "y": 192,
+      "w": 112,
+      "h": 192,
+      "bounds": {
+        "x": 9,
+        "y": 44,
+        "w": 81,
+        "h": 139
+      },
+      "file": "png/10-iron-engine-2f.png",
+      "layers": {
+        "fx": "layers/10-iron-engine-2f-fx.png",
+        "building": "layers/10-iron-engine-2f-building.png"
+      },
+      "heroes": [
+        {
+          "left": 16,
+          "footY": 163
+        },
+        {
+          "left": 42,
+          "footY": 163
+        },
+        {
+          "left": 16,
+          "footY": 133
+        },
+        {
+          "left": 42,
+          "footY": 133
+        }
+      ],
+      "mounts": [
+        {
+          "x": 74,
+          "y": 141
+        },
+        {
+          "x": 80,
+          "y": 123
+        },
+        {
+          "x": 74,
+          "y": 111
+        },
+        {
+          "x": 80,
+          "y": 93
+        }
+      ]
+    },
+    {
+      "id": 0,
+      "key": "bridgehead",
+      "name": "교두보 요새",
+      "floors": 3,
+      "x": 0,
+      "y": 384,
+      "w": 112,
+      "h": 192,
+      "bounds": {
+        "x": 9,
+        "y": 29,
+        "w": 78,
+        "h": 152
+      },
+      "file": "png/00-bridgehead-3f.png",
+      "layers": {
+        "building": "png/00-bridgehead-3f.png"
+      },
+      "heroes": [
+        {
+          "left": 16,
+          "footY": 163
+        },
+        {
+          "left": 42,
+          "footY": 163
+        },
+        {
+          "left": 16,
+          "footY": 133
+        },
+        {
+          "left": 42,
+          "footY": 133
+        },
+        {
+          "left": 16,
+          "footY": 103
+        },
+        {
+          "left": 42,
+          "footY": 103
+        }
+      ],
+      "mounts": [
+        {
+          "x": 74,
+          "y": 141
+        },
+        {
+          "x": 80,
+          "y": 123
+        },
+        {
+          "x": 74,
+          "y": 111
+        },
+        {
+          "x": 80,
+          "y": 93
+        },
+        {
+          "x": 74,
+          "y": 81
+        },
+        {
+          "x": 80,
+          "y": 63
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "key": "aether-spire",
+      "name": "에테르 첨탑",
+      "floors": 3,
+      "x": 112,
+      "y": 384,
+      "w": 112,
+      "h": 192,
+      "bounds": {
+        "x": 10,
+        "y": 13,
+        "w": 77,
+        "h": 169
+      },
+      "file": "png/01-aether-spire-3f.png",
+      "layers": {
+        "building": "png/01-aether-spire-3f.png"
+      },
+      "heroes": [
+        {
+          "left": 16,
+          "footY": 163
+        },
+        {
+          "left": 42,
+          "footY": 163
+        },
+        {
+          "left": 16,
+          "footY": 133
+        },
+        {
+          "left": 42,
+          "footY": 133
+        },
+        {
+          "left": 16,
+          "footY": 103
+        },
+        {
+          "left": 42,
+          "footY": 103
+        }
+      ],
+      "mounts": [
+        {
+          "x": 74,
+          "y": 141
+        },
+        {
+          "x": 80,
+          "y": 123
+        },
+        {
+          "x": 74,
+          "y": 111
+        },
+        {
+          "x": 80,
+          "y": 93
+        },
+        {
+          "x": 74,
+          "y": 81
+        },
+        {
+          "x": 80,
+          "y": 63
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "key": "golden-lion",
+      "name": "황금사자성",
+      "floors": 3,
+      "x": 224,
+      "y": 384,
+      "w": 112,
+      "h": 192,
+      "bounds": {
+        "x": 9,
+        "y": 7,
+        "w": 78,
+        "h": 174
+      },
+      "file": "png/02-golden-lion-3f.png",
+      "layers": {
+        "fx": "layers/02-golden-lion-3f-fx.png",
+        "building": "layers/02-golden-lion-3f-building.png"
+      },
+      "heroes": [
+        {
+          "left": 16,
+          "footY": 163
+        },
+        {
+          "left": 42,
+          "footY": 163
+        },
+        {
+          "left": 16,
+          "footY": 133
+        },
+        {
+          "left": 42,
+          "footY": 133
+        },
+        {
+          "left": 16,
+          "footY": 103
+        },
+        {
+          "left": 42,
+          "footY": 103
+        }
+      ],
+      "mounts": [
+        {
+          "x": 74,
+          "y": 141
+        },
+        {
+          "x": 80,
+          "y": 123
+        },
+        {
+          "x": 74,
+          "y": 111
+        },
+        {
+          "x": 80,
+          "y": 93
+        },
+        {
+          "x": 74,
+          "y": 81
+        },
+        {
+          "x": 80,
+          "y": 63
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "key": "green-mist",
+      "name": "녹무 연금원",
+      "floors": 3,
+      "x": 336,
+      "y": 384,
+      "w": 112,
+      "h": 192,
+      "bounds": {
+        "x": 9,
+        "y": 18,
+        "w": 78,
+        "h": 163
+      },
+      "file": "png/03-green-mist-3f.png",
+      "layers": {
+        "fx": "layers/03-green-mist-3f-fx.png",
+        "building": "layers/03-green-mist-3f-building.png"
+      },
+      "heroes": [
+        {
+          "left": 16,
+          "footY": 163
+        },
+        {
+          "left": 42,
+          "footY": 163
+        },
+        {
+          "left": 16,
+          "footY": 133
+        },
+        {
+          "left": 42,
+          "footY": 133
+        },
+        {
+          "left": 16,
+          "footY": 103
+        },
+        {
+          "left": 42,
+          "footY": 103
+        }
+      ],
+      "mounts": [
+        {
+          "x": 74,
+          "y": 141
+        },
+        {
+          "x": 80,
+          "y": 123
+        },
+        {
+          "x": 74,
+          "y": 111
+        },
+        {
+          "x": 80,
+          "y": 93
+        },
+        {
+          "x": 74,
+          "y": 81
+        },
+        {
+          "x": 80,
+          "y": 63
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "key": "crimson-keep",
+      "name": "진홍 성채",
+      "floors": 3,
+      "x": 448,
+      "y": 384,
+      "w": 112,
+      "h": 192,
+      "bounds": {
+        "x": 8,
+        "y": 11,
+        "w": 79,
+        "h": 171
+      },
+      "file": "png/04-crimson-keep-3f.png",
+      "layers": {
+        "building": "png/04-crimson-keep-3f.png"
+      },
+      "heroes": [
+        {
+          "left": 16,
+          "footY": 163
+        },
+        {
+          "left": 42,
+          "footY": 163
+        },
+        {
+          "left": 16,
+          "footY": 133
+        },
+        {
+          "left": 42,
+          "footY": 133
+        },
+        {
+          "left": 16,
+          "footY": 103
+        },
+        {
+          "left": 42,
+          "footY": 103
+        }
+      ],
+      "mounts": [
+        {
+          "x": 74,
+          "y": 141
+        },
+        {
+          "x": 80,
+          "y": 123
+        },
+        {
+          "x": 74,
+          "y": 111
+        },
+        {
+          "x": 80,
+          "y": 93
+        },
+        {
+          "x": 74,
+          "y": 81
+        },
+        {
+          "x": 80,
+          "y": 63
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "key": "moonward",
+      "name": "월백 결계탑",
+      "floors": 3,
+      "x": 560,
+      "y": 384,
+      "w": 112,
+      "h": 192,
+      "bounds": {
+        "x": 9,
+        "y": 15,
+        "w": 100,
+        "h": 166
+      },
+      "file": "png/05-moonward-3f.png",
+      "layers": {
+        "fx": "layers/05-moonward-3f-fx.png",
+        "building": "layers/05-moonward-3f-building.png"
+      },
+      "heroes": [
+        {
+          "left": 16,
+          "footY": 163
+        },
+        {
+          "left": 42,
+          "footY": 163
+        },
+        {
+          "left": 16,
+          "footY": 133
+        },
+        {
+          "left": 42,
+          "footY": 133
+        },
+        {
+          "left": 16,
+          "footY": 103
+        },
+        {
+          "left": 42,
+          "footY": 103
+        }
+      ],
+      "mounts": [
+        {
+          "x": 74,
+          "y": 141
+        },
+        {
+          "x": 80,
+          "y": 123
+        },
+        {
+          "x": 74,
+          "y": 111
+        },
+        {
+          "x": 80,
+          "y": 93
+        },
+        {
+          "x": 74,
+          "y": 81
+        },
+        {
+          "x": 80,
+          "y": 63
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "key": "clockwork-command",
+      "name": "태엽 지휘소",
+      "floors": 3,
+      "x": 672,
+      "y": 384,
+      "w": 112,
+      "h": 192,
+      "bounds": {
+        "x": 9,
+        "y": 13,
+        "w": 78,
+        "h": 168
+      },
+      "file": "png/06-clockwork-command-3f.png",
+      "layers": {
+        "building": "png/06-clockwork-command-3f.png"
+      },
+      "heroes": [
+        {
+          "left": 16,
+          "footY": 163
+        },
+        {
+          "left": 42,
+          "footY": 163
+        },
+        {
+          "left": 16,
+          "footY": 133
+        },
+        {
+          "left": 42,
+          "footY": 133
+        },
+        {
+          "left": 16,
+          "footY": 103
+        },
+        {
+          "left": 42,
+          "footY": 103
+        }
+      ],
+      "mounts": [
+        {
+          "x": 74,
+          "y": 141
+        },
+        {
+          "x": 80,
+          "y": 123
+        },
+        {
+          "x": 74,
+          "y": 111
+        },
+        {
+          "x": 80,
+          "y": 93
+        },
+        {
+          "x": 74,
+          "y": 81
+        },
+        {
+          "x": 80,
+          "y": 63
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "key": "brigade-hq",
+      "name": "여단 사령부",
+      "floors": 3,
+      "x": 784,
+      "y": 384,
+      "w": 112,
+      "h": 192,
+      "bounds": {
+        "x": 9,
+        "y": 8,
+        "w": 78,
+        "h": 173
+      },
+      "file": "png/07-brigade-hq-3f.png",
+      "layers": {
+        "building": "png/07-brigade-hq-3f.png"
+      },
+      "heroes": [
+        {
+          "left": 16,
+          "footY": 163
+        },
+        {
+          "left": 42,
+          "footY": 163
+        },
+        {
+          "left": 16,
+          "footY": 133
+        },
+        {
+          "left": 42,
+          "footY": 133
+        },
+        {
+          "left": 16,
+          "footY": 103
+        },
+        {
+          "left": 42,
+          "footY": 103
+        },
+        {
+          "left": 16,
+          "footY": 73,
+          "extra": true
+        },
+        {
+          "left": 42,
+          "footY": 73,
+          "extra": true
+        }
+      ],
+      "mounts": [
+        {
+          "x": 74,
+          "y": 141
+        },
+        {
+          "x": 80,
+          "y": 123
+        },
+        {
+          "x": 74,
+          "y": 111
+        },
+        {
+          "x": 80,
+          "y": 93
+        },
+        {
+          "x": 74,
+          "y": 81
+        },
+        {
+          "x": 80,
+          "y": 63
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "key": "brass-clocktower",
+      "name": "황동 시계탑",
+      "floors": 3,
+      "x": 896,
+      "y": 384,
+      "w": 112,
+      "h": 192,
+      "bounds": {
+        "x": 9,
+        "y": 10,
+        "w": 78,
+        "h": 171
+      },
+      "file": "png/08-brass-clocktower-3f.png",
+      "layers": {
+        "fx": "layers/08-brass-clocktower-3f-fx.png",
+        "building": "layers/08-brass-clocktower-3f-building.png"
+      },
+      "heroes": [
+        {
+          "left": 16,
+          "footY": 163
+        },
+        {
+          "left": 42,
+          "footY": 163
+        },
+        {
+          "left": 16,
+          "footY": 133
+        },
+        {
+          "left": 42,
+          "footY": 133
+        },
+        {
+          "left": 16,
+          "footY": 103
+        },
+        {
+          "left": 42,
+          "footY": 103
+        }
+      ],
+      "mounts": [
+        {
+          "x": 74,
+          "y": 141
+        },
+        {
+          "x": 80,
+          "y": 123
+        },
+        {
+          "x": 74,
+          "y": 111
+        },
+        {
+          "x": 80,
+          "y": 93
+        },
+        {
+          "x": 74,
+          "y": 81
+        },
+        {
+          "x": 80,
+          "y": 63
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "key": "legion-barracks",
+      "name": "만군의 병영",
+      "floors": 3,
+      "x": 1008,
+      "y": 384,
+      "w": 112,
+      "h": 192,
+      "bounds": {
+        "x": 9,
+        "y": 19,
+        "w": 78,
+        "h": 163
+      },
+      "file": "png/09-legion-barracks-3f.png",
+      "layers": {
+        "building": "png/09-legion-barracks-3f.png"
+      },
+      "heroes": [
+        {
+          "left": 16,
+          "footY": 163
+        },
+        {
+          "left": 42,
+          "footY": 163
+        },
+        {
+          "left": 16,
+          "footY": 133
+        },
+        {
+          "left": 42,
+          "footY": 133
+        },
+        {
+          "left": 16,
+          "footY": 103
+        },
+        {
+          "left": 42,
+          "footY": 103
+        }
+      ],
+      "mounts": [
+        {
+          "x": 74,
+          "y": 141
+        },
+        {
+          "x": 80,
+          "y": 123
+        },
+        {
+          "x": 74,
+          "y": 111
+        },
+        {
+          "x": 80,
+          "y": 93
+        },
+        {
+          "x": 74,
+          "y": 81
+        },
+        {
+          "x": 80,
+          "y": 63
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "key": "iron-engine",
+      "name": "철갑 기관성",
+      "floors": 3,
+      "x": 1120,
+      "y": 384,
+      "w": 112,
+      "h": 192,
+      "bounds": {
+        "x": 9,
+        "y": 2,
+        "w": 81,
+        "h": 181
+      },
+      "file": "png/10-iron-engine-3f.png",
+      "layers": {
+        "fx": "layers/10-iron-engine-3f-fx.png",
+        "building": "layers/10-iron-engine-3f-building.png"
+      },
+      "heroes": [
+        {
+          "left": 16,
+          "footY": 163
+        },
+        {
+          "left": 42,
+          "footY": 163
+        },
+        {
+          "left": 16,
+          "footY": 133
+        },
+        {
+          "left": 42,
+          "footY": 133
+        },
+        {
+          "left": 16,
+          "footY": 103
+        },
+        {
+          "left": 42,
+          "footY": 103
+        }
+      ],
+      "mounts": [
+        {
+          "x": 74,
+          "y": 141
+        },
+        {
+          "x": 80,
+          "y": 123
+        },
+        {
+          "x": 74,
+          "y": 111
+        },
+        {
+          "x": 80,
+          "y": 93
+        },
+        {
+          "x": 74,
+          "y": 81
+        },
+        {
+          "x": 80,
+          "y": 63
+        }
+      ]
+    }
+  ]
+}
