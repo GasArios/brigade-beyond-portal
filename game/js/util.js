@@ -50,6 +50,7 @@ function newSave() {
         floors: 1,
         slots: [["gatling", null], [null, null], [null, null]],   // [층][칸] = 포대 종류
         turretLv: { gatling: 1, mortar: 0, fieldgun: 0, coil: 0 }, // 0 = 잠김
+        fortress: 0,                       // 쓰는 요새 (FORTRESS_META 번호, 0 = 교두보 요새)
         heroes: newHeroStates(),           // 영웅별 { 합류 여부, 레벨, 층(-1 = 대기), 자리(0 왼쪽, 1 오른쪽) }
         fac: { wall: 1, engine: 1, factory: 0 },
         story: {},                       // 본 스토리 기록

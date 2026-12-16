@@ -42,6 +42,32 @@ let fortCacheKey = "";
 function floorTop(i) { return VIEW.ground - FOUND_H - FLOOR_H * (i + 1); }   // 앞면에서 i층의 위쪽 y
 function roofTop()   { return VIEW.ground - FOUND_H - FLOOR_H * S.floors; }
 
+// ---------- 요새 도트 그림 (game/art/fortresses/png, 112×192 칸) ----------
+// 칸 안의 (8, 180)이 지면 기준점이고, 영웅·포대 자리는 지금 코드의 좌표와 같다.
+// 그림을 못 읽으면 아래 buildFortress 로 그리는 예전 성을 쓴다.
+const FORT_ART_W = 112, FORT_ART_H = 192;
+const FORT_ART_DX = 12, FORT_ART_DY = 180;     // 칸 왼쪽 위 = (FORT_X - 12, 지면 - 180)
+let FORT_ART_ID = 0;
+let FORT_IMG = [null, null, null, null];        // 층수(1~3)별 그림
+let FORT_IMG_OK = [false, false, false, false];
+
+function loadFortressArt(id) {
+    FORT_ART_ID = (FORTRESS_META[id] ? id : 0);
+    for (let f = 1; f <= MAX_FLOORS; f++) {
+        // let 으로 선언한 f 는 반복마다 따로라서, 아래 함수들이 각자 자기 층 번호를 기억한다
+        let img = new Image();
+        img.onload = function () { FORT_IMG[f] = img; FORT_IMG_OK[f] = true; };
+        img.onerror = function () { FORT_IMG_OK[f] = false; console.warn("요새 그림을 못 읽음", img.src); };
+        img.src = "art/fortresses/png/" + FORTRESS_META[FORT_ART_ID].file + "-" + f + "f.png";
+    }
+}
+function fortArtReady() { return FORT_IMG_OK[S.floors]; }
+function fortArtMeta()  { return FORTRESS_META[FORT_ART_ID].floors[S.floors]; }
+function fortCellX()    { return FORT_X - FORT_ART_DX; }
+function fortCellY()    { return VIEW.ground - FORT_ART_DY; }
+// 요새 그림 맨 위 (화면 y). 연기를 피울 높이 등에 쓴다
+function fortTopY() { return fortArtReady() ? fortCellY() + fortArtMeta().bbox[1] : roofTop() - DEPTH_H; }
+
 // 지붕 위의 한 점 (앞면 기준 x, 깊이 z) → 화면 좌표
 function deckScreen(localX, z) {
     return { x: FORT_X + localX + Math.round(z * DEPTH_DX), y: roofTop() - Math.round(z * DEPTH_H) };
@@ -513,10 +539,13 @@ function drawScene(ctx, t) {
     drawTwinkles(ctx, t);
     drawPortal(ctx, t);
 
-    // 요새
-    if (fortCacheKey != "" + S.floors) buildFortress(S.floors);
-    ctx.drawImage(fortCanvas, FORT_X, g - fortCanvas.height);
-    drawFortressLive(ctx, t);
+    // 요새: 도트 그림이 있으면 그것, 없으면 코드로 그린 예전 성
+    if (fortArtReady()) drawFortressArt(ctx, t);
+    else {
+        if (fortCacheKey != "" + S.floors) buildFortress(S.floors);
+        ctx.drawImage(fortCanvas, FORT_X, g - fortCanvas.height);
+        drawFortressLive(ctx, t);
+    }
 
     // 영웅 (앞면 발코니)
     for (let i = 0; i < HERO_ORDER.length; i++) drawHero(ctx, HERO_ORDER[i], i, t);
@@ -619,6 +648,56 @@ function drawPortal(ctx, t) {
     }
 }
 
+// 도트 그림 요새 + 살아 있는 부분 (깃발, 가스등, 보석, 균열)
+function drawFortressArt(ctx, t) {
+    const img = FORT_IMG[S.floors];
+    const M = fortArtMeta();
+    const ox = fortCellX(), oy = fortCellY();
+    if (M.flag) {
+        // 깃발 사각형만 빼고 그린 뒤(even-odd 잘라내기), 깃발은 세로줄마다 흔들어서 따로 그린다
+        const F = M.flag;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(ox, oy, FORT_ART_W, FORT_ART_H);
+        ctx.rect(ox + F[0], oy + F[1], F[2], F[3]);
+        ctx.clip("evenodd");
+        ctx.drawImage(img, ox, oy);
+        ctx.restore();
+        for (let k = 0; k < F[2]; k++) {
+            let amp = Math.min(1, k / 5);                       // 깃대 쪽은 덜 흔들린다
+            let wave = Math.round(Math.sin(t * 5 - k * 0.6) * amp);
+            ctx.drawImage(img, F[0] + k, F[1], 1, F[3], ox + F[0] + k, oy + F[1] + wave, 1, F[3]);
+        }
+    } else {
+        ctx.drawImage(img, ox, oy);
+    }
+    // 가스등: 등마다 박자가 달라서 가끔 하나씩 어두워진다
+    ctx.fillStyle = "#db7740";
+    for (let i = 0; i < M.lamps.length; i++) {
+        let L = M.lamps[i];
+        let n = Math.sin(t * 1.7 + i * 2.3) + 0.6 * Math.sin(t * 4.3 + i * 1.1);
+        if (n > 1.15) ctx.fillRect(ox + L[0] - 1, oy + L[1], 2, 3);
+    }
+    // 에테르 보석: 천천히 맥동
+    if (M.gems.length > 0 && Math.sin(t * 2.4) < -0.2) {
+        ctx.fillStyle = "#26929e";
+        for (let i = 0; i < M.gems.length; i++) ctx.fillRect(ox + M.gems[i][0], oy + M.gems[i][1], 1, 1);
+    }
+    drawFortressCracks(ctx);
+}
+
+// 피해 표시: 체력이 낮으면 층마다 금이 간다 (가운데 기둥과 오른쪽 발코니)
+function drawFortressCracks(ctx) {
+    let ratio = B.fortHp / B.fortMax;
+    if (ratio >= 0.5) return;
+    ctx.fillStyle = "#1c1420";
+    for (let i = 0; i < S.floors; i++) {
+        let top = floorTop(i);
+        ctx.fillRect(FORT_X + 30, top + 2, 1, 4); ctx.fillRect(FORT_X + 31, top + 5, 1, 3); ctx.fillRect(FORT_X + 30, top + 8, 1, 2);
+        if (ratio < 0.25) { ctx.fillRect(FORT_X + 48, top + 12, 1, 5); ctx.fillRect(FORT_X + 49, top + 16, 1, 3); }
+    }
+}
+
 function drawFortressLive(ctx, t) {
     const g = VIEW.ground;
     // 에테르 코어 빛
@@ -651,16 +730,7 @@ function drawFortressLive(ctx, t) {
         ctx.fillStyle = "#4fd1c5";
         if (k > 3 && k < 7) ctx.fillRect(fx + k, fy + 2 + wave, 1, 2);
     }
-    // 피해 표시: 체력이 낮으면 금이 간다
-    let ratio = B.fortHp / B.fortMax;
-    if (ratio < 0.5) {
-        ctx.fillStyle = "#1c1420";
-        for (let i = 0; i < S.floors; i++) {
-            let top = floorTop(i);
-            ctx.fillRect(FORT_X + 30, top + 2, 1, 4); ctx.fillRect(FORT_X + 31, top + 5, 1, 3); ctx.fillRect(FORT_X + 30, top + 8, 1, 2);
-            if (ratio < 0.25) { ctx.fillRect(FORT_X + 48, top + 12, 1, 5); ctx.fillRect(FORT_X + 49, top + 16, 1, 3); }
-        }
-    }
+    drawFortressCracks(ctx);
 }
 
 // 26도트 발코니 중앙에 정렬한다. 도구와 시전 효과만 움직여 원본의 도트 선을 유지한다.

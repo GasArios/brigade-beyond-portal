@@ -53,6 +53,7 @@
 | `game/js/battle.js` | 전투 규칙 (웨이브, 포대, 영웅, 마물, 스킬) |
 | `game/js/render.js` | 전장 그리기 (배경, 요새, 포대, 이펙트) |
 | `game/art/portraits/` | 영웅 도트 초상화 (투명 PNG, 112×128) |
+| `game/art/fortresses/` | 요새 11종 층별 도트(PNG), 효과 레이어, 문장. 원본 코드와 미리보기는 `art/fortresses/` |
 | `game/art/units/`, `game/art/ui/` | 전장 영웅, 여단 휘장과 스킬 아이콘 (SVG) |
 | `game/js/sprites.js` | 마물과 대체 도트 생성, 영웅 SVG 로딩 |
 | `game/js/ui.js` | 패널 탭, 팝업, 스토리 대화창 |

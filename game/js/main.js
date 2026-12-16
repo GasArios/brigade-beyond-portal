@@ -110,6 +110,7 @@ function frame(now) {
 // 모드가 정해지고 S 가 준비되면 불린다 (mode.js)
 function startGame() {
     hideScreen();
+    loadFortressArt(S.fortress || 0);
     initUI();
     checkHeroJoins(true);
     autoPlaceHeroes();

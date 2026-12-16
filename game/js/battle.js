@@ -685,11 +685,15 @@ function updateEffects(dt) {
 
 // 굴뚝 증기, 포탈 불꽃, 피해 연기
 function ambientEffects(dt) {
-    let roof = roofTop();
+    // 도트 그림 요새면 지붕 아래쪽, 예전 성이면 옥상에서 피해 연기가 오른다
+    let roof = fortArtReady() ? fortTopY() + 18 : roofTop();
     let steamRate = B.overdriveT > 0 ? 18 : 4;
-    let c0 = chimneyTop(0), c1 = chimneyTop(1);
-    if (Math.random() < dt * steamRate) addParticle(c0.x + rand(-1, 1), c0.y, rand(-3, 3), rand(-14, -8), rand(1.0, 1.6), "#cfc8d8", 2, -2, "smoke", "#8a8296");
-    if (Math.random() < dt * steamRate * 0.7) addParticle(c1.x + rand(-1, 1), c1.y, rand(-3, 3), rand(-12, -6), rand(0.9, 1.4), "#cfc8d8", 2, -2, "smoke", "#8a8296");
+    if (!fortArtReady()) {
+        // 굴뚝 증기는 굴뚝이 있는 예전 성에만 (교두보 요새 그림에는 굴뚝이 없다)
+        let c0 = chimneyTop(0), c1 = chimneyTop(1);
+        if (Math.random() < dt * steamRate) addParticle(c0.x + rand(-1, 1), c0.y, rand(-3, 3), rand(-14, -8), rand(1.0, 1.6), "#cfc8d8", 2, -2, "smoke", "#8a8296");
+        if (Math.random() < dt * steamRate * 0.7) addParticle(c1.x + rand(-1, 1), c1.y, rand(-3, 3), rand(-12, -6), rand(0.9, 1.4), "#cfc8d8", 2, -2, "smoke", "#8a8296");
+    }
     let pc = portalCenter();
     if (Math.random() < dt * 5) addParticle(pc.x + rand(-26, 26), pc.y + rand(-40, 40), rand(-4, 4), rand(-8, -2), rand(0.6, 1.2), "#7fe6dc", 1, 0, "spark", "#2e9a8f");
     let ratio = B.fortHp / B.fortMax;
