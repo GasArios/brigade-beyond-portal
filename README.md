@@ -24,9 +24,10 @@
 
 | 엘라 브라스웰 | 카트린 폰 하겐 | 루미에 엘 |
 | :---: | :---: | :---: |
-| ![황동 고글을 쓴 엘라](game/art/portraits/engineer.svg) | ![여단 휘장을 단 카트린](game/art/portraits/gunner.svg) | ![베레모와 헤드셋을 쓴 루미에](game/art/portraits/alchemist.svg) |
+| ![황동 고글을 쓴 엘라](game/art/portraits/engineer.png) | ![은발을 땋은 카트린](game/art/portraits/gunner.png) | ![시약병 머리핀을 단 루미에](game/art/portraits/alchemist.png) |
 | 마도기술자 | 포병장 | 연금술사 |
 
+기본 초상화는 캐릭터마다 112×128 픽셀의 투명 PNG 한 장을 사용한다.
 영웅 탭에서 초상화를 누른 다음 **크게 보기**를 누르면 원화를 볼 수 있다.
 갤러리에서 고른 일러스트가 있으면 우선 표시된다. 상세 화면의 **기본 원화로**를 누르면 기본 그림으로 돌아간다.
 
@@ -49,7 +50,7 @@
 | `game/js/data.js` | **밸런스 수치표와 스토리 대사.** 숫자만 바꿔도 밸런스 조절 가능 |
 | `game/js/battle.js` | 전투 규칙 (웨이브, 포대, 영웅, 마물, 스킬) |
 | `game/js/render.js` | 전장 그리기 (배경, 요새, 포대, 이펙트) |
-| `game/art/portraits/` | 영웅 기본 일러스트 (SVG, 3:4) |
+| `game/art/portraits/` | 영웅 도트 초상화 (투명 PNG, 112×128) |
 | `game/art/units/`, `game/art/ui/` | 전장 영웅, 여단 휘장과 스킬 아이콘 (SVG) |
 | `game/js/sprites.js` | 마물과 대체 도트 생성, 영웅 SVG 로딩 |
 | `game/js/ui.js` | 패널 탭, 팝업, 스토리 대화창 |
