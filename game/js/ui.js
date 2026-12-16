@@ -9,6 +9,8 @@ let EL = {};                 // 자주 쓰는 화면 요소 모음
 let ILLUST = {};             // 영웅별 사용자 일러스트 (없으면 null)
 let TICON = {};              // 포대 아이콘 이미지 주소
 let lastTabHtml = "";
+const SLOT_NAMES = ["앞", "뒤"];   // 층마다 포대 칸: 0번 = 앞쪽(가까운 줄), 1번 = 뒤쪽(먼 줄)
+const HERO_SLOT_NAMES = ["왼쪽", "오른쪽"];   // 층마다 영웅 자리 (앞면 발코니)
 let storyQueue = [];
 let storyState = null;
 let illustTarget = null;
@@ -34,6 +36,7 @@ function initUI() {
         let id = img.dataset.fallback;
         let url = SPR.portrait[id] || SPR.icon[id];
         delete img.dataset.fallback;
+        img.classList.remove("pixel-portrait");
         img.classList.add("px");
         img.src = url;
     }, true);
@@ -78,7 +81,7 @@ function initUI() {
     }
     EL["tab-body"].addEventListener("click", onActionClick);
     EL["modal"].addEventListener("click", function (ev) {
-        if (ev.target == EL["modal"]) { closeModal(); return; }
+        if (ev.target == EL["modal"]) { if (!EL["modal"].classList.contains("modal-lock")) closeModal(); return; }
         onActionClick(ev);
     });
     EL["story"].addEventListener("click", function (ev) {
@@ -111,7 +114,7 @@ function updateHUD() {
     EL["v-steel"].textContent = fmt(S.steel);
     EL["v-ether"].textContent = fmt(S.ether);
     EL["v-ether-rate"].textContent = "+" + fmt1(engineEtherRate(S.fac.engine)) + "/s";
-    EL["wave-label"].textContent = chapterOf(S.wave).name + " · 웨이브 " + S.wave;
+    EL["wave-label"].textContent = modeLabel();
 
     let ratio = clamp(B.fortHp / B.fortMax, 0, 1);
     EL["fort-fill"].style.width = (ratio * 100).toFixed(1) + "%";
@@ -123,7 +126,8 @@ function updateHUD() {
     for (let i = 0; i < B.spawnQueue.length; i++) squads += B.spawnQueue[i].squad;
     for (let i = 0; i < B.enemies.length; i++) squads += B.enemies[i].squad;
     if (B.phase == "fight") EL["enemy-left"].textContent = "남은 적 " + fmt(squads);
-    else if (B.phase == "prep") EL["enemy-left"].textContent = "다음 웨이브 준비 중";
+    else if (B.phase == "prep") EL["enemy-left"].textContent = (MODE == "camp" ? "다음 라운드 준비 중" : "다음 웨이브 준비 중");
+    else if (B.phase == "done") EL["enemy-left"].textContent = "작전 종료";
     else EL["enemy-left"].textContent = "";
 
     if (B.boss) {
@@ -149,6 +153,14 @@ function updateHUD() {
         btns[i].classList.toggle("ready", ok);
         btns[i].classList.toggle("off", S.ether < SKILLS[id].ether);
     }
+}
+
+function modeLabel() {
+    if (MODE == "camp") {
+        let res = C.run ? " · 예비대 " + C.run.reserves : "";
+        return "작전 " + OP.id + " · 라운드 " + Math.min(S.wave, OP.rounds) + "/" + OP.rounds + res;
+    }
+    return "무한 방어 · 웨이브 " + S.wave;
 }
 
 // ================================================================
@@ -198,45 +210,77 @@ function turretCost(type) {
     return { gold: Math.floor(T.costBase * Math.pow(T.costGrow, S.turretLv[type] - 1)) };
 }
 
-function heroOnFloor(f) {
+// f층 s번 자리(0 왼쪽, 1 오른쪽)에 있는 영웅. 없으면 null
+function heroAt(f, s) {
     for (let i = 0; i < HERO_ORDER.length; i++) {
         let h = S.heroes[HERO_ORDER[i]];
-        if (h.joined && h.floor == f) return HERO_ORDER[i];
+        if (h.joined && h.floor == f && h.slot == s) return HERO_ORDER[i];
     }
     return null;
 }
+function heroPlaceText(hs) {
+    if (hs.floor < 0) return "대기";
+    return (hs.floor + 1) + "층 " + HERO_SLOT_NAMES[hs.slot];
+}
 
-// 사용자가 고른 일러스트는 기본 원화보다 우선한다. 원화는 세이브에 넣지 않는다.
+// 대기 중인 영웅을 빈 자리에 앉힌다 (아래층 왼쪽부터)
+function autoPlaceHeroes() {
+    for (let i = 0; i < HERO_ORDER.length; i++) {
+        let hs = S.heroes[HERO_ORDER[i]];
+        if (!hs.joined || (hs.floor >= 0 && hs.floor < S.floors)) continue;
+        hs.floor = -1;
+        for (let f = 0; f < S.floors && hs.floor < 0; f++) {
+            for (let k = 0; k < HERO_SLOTS_PER_FLOOR; k++) {
+                if (!heroAt(f, k)) { hs.floor = f; hs.slot = k; break; }
+            }
+        }
+    }
+}
+
+// 사용자가 고른 일러스트 > 기본 원화 > 도트 초상화 순서로 쓴다. 원화는 세이브에 넣지 않는다.
 function heroImage(id, cls) {
+    if (!ILLUST[id] && !HEROES[id].art) {
+        return '<img class="portrait px ' + cls + '" alt="' + HEROES[id].name + '" src="' + SPR.portrait[id] + '">';
+    }
     const src = ILLUST[id] || "art/portraits/" + id + ".png";
-    const style = ILLUST[id] ? " custom" : "";
+    const style = ILLUST[id] ? " custom" : " px pixel-portrait";
     return '<img class="portrait ' + cls + style + '" data-fallback="' + id +
            '" alt="' + HEROES[id].name + '" src="' + src + '">';
 }
 
 function turretTabHtml() {
-    let h = '<div class="sec">배치 <small>칸을 눌러 포대를 바꿔요</small></div>';
+    let h = '<div class="sec">배치 <small>층마다 앞쪽 포대는 가까운 줄, 뒤쪽 포대는 먼 줄을 맡아요</small></div>';
     for (let f = S.floors - 1; f >= 0; f--) {
         h += '<div class="floor-row"><span class="floor-name">' + (f + 1) + "층</span>";
         for (let s = 0; s < SLOTS_PER_FLOOR; s++) {
             let type = S.slots[f][s];
             if (type) {
-                h += '<button class="slot filled" data-act="slot" data-arg="' + f + "," + s + '"><img class="px" src="' + TICON[type] + '"><span>' +
-                     TURRETS[type].short + ' <span class="sl">Lv' + S.turretLv[type] + "</span></span></button>";
+                h += '<button class="slot filled" data-act="slot" data-arg="' + f + "," + s + '"><img class="px" src="' + TICON[type] + '"><span class="st">' +
+                     '<span class="sp">' + SLOT_NAMES[s] + "</span>" + TURRETS[type].short + '<br><span class="sl">Lv' + S.turretLv[type] + "</span></span></button>";
             } else {
-                h += '<button class="slot" data-act="slot" data-arg="' + f + "," + s + '"><span style="color:var(--muted)">+ 비어 있음</span></button>';
+                h += '<button class="slot" data-act="slot" data-arg="' + f + "," + s + '"><span class="st" style="color:var(--muted)"><span class="sp">' + SLOT_NAMES[s] + "</span>비어 있음<br>+ 설치</span></button>";
             }
         }
-        let hid = heroOnFloor(f);
-        h += '<span class="hchip">' + (hid ? heroImage(hid, "chip-art") : "") + "</span></div>";
+        h += '<span class="hpair">';
+        for (let k = 0; k < HERO_SLOTS_PER_FLOOR; k++) {
+            let hid = heroAt(f, k);
+            h += '<button class="hchip" data-act="hspot" data-arg="' + f + "," + k + '" aria-label="' + (f + 1) + "층 " + HERO_SLOT_NAMES[k] + ' 영웅">' +
+                 (hid ? heroImage(hid, "chip-art") : '<span class="hplus">+</span>') + "</button>";
+        }
+        h += "</span></div>";
     }
-    if (S.floors < MAX_FLOORS) h += '<div class="hint">기지 탭에서 증축하면 층과 포대 칸이 늘어나요.</div>';
+    if (S.floors < floorCap()) h += '<div class="hint">기지 탭에서 증축하면 포대 칸 2개와 영웅 자리 2개가 늘어나요.</div>';
 
     h += '<div class="sec">포대 연구 <small>같은 종류는 레벨을 함께 써요</small></div>';
     for (let i = 0; i < TURRET_ORDER.length; i++) {
         let type = TURRET_ORDER[i];
         const T = TURRETS[type];
         let lv = S.turretLv[type];
+        if (!turretAllowed(type)) {
+            h += '<div class="card locked"><img class="ticon px" src="' + TICON[type] + '"><div class="info"><span class="name">' + T.name +
+                 '</span><div class="desc">이 작전에서는 쓸 수 없어요.</div></div></div>';
+            continue;
+        }
         h += '<div class="card' + (lv == 0 ? " locked" : "") + '"><img class="ticon px" src="' + TICON[type] + '"><div class="info">';
         h += '<span class="name">' + T.name + "</span>" + (lv > 0 ? '<span class="lv">Lv' + lv + "</span>" : "");
         if (lv > 0) {
@@ -259,15 +303,16 @@ function heroTabHtml() {
         const H = HEROES[id];
         let hs = S.heroes[id];
         if (!hs.joined) {
+            let when = (MODE == "camp") ? "캠페인 작전에서 " + H.role + "가 합류해요." : H.joinWave + "웨이브에 " + H.role + "가 합류해요.";
             h += '<div class="card locked"><img class="portrait-thumb unknown" alt="" src="art/ui/insignia.svg">' +
-                 '<div class="info"><span class="name">???</span><div class="desc">' + H.joinWave + "웨이브에 " + H.role + "가 합류해요.</div></div></div>";
+                 '<div class="info"><span class="name">???</span><div class="desc">' + when + "</div></div></div>";
             continue;
         }
-        let dmg = H.attack.damage * heroAttackMult(hs.lv) * Math.pow(waveHpMult(Math.max(1, S.wave - 2)), 0.5);
+        let dmg = H.attack.damage * heroAttackMult(hs.lv) * Math.pow(waveHpMult(Math.max(1, B.level - 2)), 0.5);
         h += '<div class="card hero-card ' + id + '"><button class="portrait-thumb" data-act="hdetail" data-arg="' + id +
              '" aria-label="' + H.name + ' 상세 정보">' + heroImage(id, "thumb-art") + '</button>';
         h += '<div class="info"><span class="name">' + H.name + '</span><span class="lv">Lv' + hs.lv + "</span>";
-        h += '<div class="stat">' + H.role + " · 공격 " + fmt1(dmg) + " · " + (hs.floor >= 0 ? (hs.floor + 1) + "층 배치" : '<span style="color:var(--red)">대기 중</span>') + "</div>";
+        h += '<div class="stat">' + H.role + " · 공격 " + fmt1(dmg) + " · " + (heroDeployed(id) ? heroPlaceText(hs) : '<span style="color:var(--red)">대기 중 (효과 없음)</span>') + "</div>";
         h += '<div class="desc">' + heroEffectText(id) + "</div></div>";
         h += '<div class="hero-btns">' + buyBtn("hup", id, "강화", heroUpgradeCost(hs.lv)) +
              '<button class="buy" data-act="hfloor" data-arg="' + id + '">배치 변경</button></div></div>';
@@ -280,6 +325,9 @@ function heroEffectText(id) {
     let hs = S.heroes[id];
     if (id == "engineer") return "요새 초당 " + (H.repairPerLv * hs.lv * 100).toFixed(2) + "% 수리 · 같은 층 포대 연사 +" + Math.round((H.floorRate + H.floorRatePerLv * (hs.lv - 1)) * 100) + "%";
     if (id == "gunner") return "같은 층 포대 피해 +" + Math.round((H.floorDmg + H.floorDmgPerLv * (hs.lv - 1)) * 100) + "% · 모든 포대 피해 +" + Math.round(H.allDmgPerLv * hs.lv * 100) + "%";
+    if (id == "quartermaster") return "얻는 금 +" + Math.round((H.goldBonus + H.goldBonusPerLv * (hs.lv - 1)) * 100) + "% · 스킬 재사용 시간 -" + Math.round(H.skillCdr * 100) + "%";
+    if (id == "marksman") return "가장 강한 적을 저격 (방어 무시) · 같은 층 포대 사거리 +" + Math.round((H.floorRange + H.floorRangePerLv * (hs.lv - 1)) * 100) + "%";
+    if (id == "warden") return "요새가 받는 피해 -" + Math.round(Math.min(H.fortGuardMax, H.fortGuard + H.fortGuardPerLv * (hs.lv - 1)) * 100) + "% · 마력 구체는 공중 적도 맞힘";
     return "독 플라스크: 범위 피해 + 2.5초 동안 " + Math.round(H.attack.slow * 100) + "% 둔화 · 공중 적도 맞힘";
 }
 
@@ -290,52 +338,73 @@ function baseTabHtml() {
          '<div class="stat">요새 최대 체력 ' + fmt(wallMaxHp(lv)) + " → " + fmt(wallMaxHp(lv + 1)) + "</div></div>" + buyBtn("wall", "", "강화", wallCost(lv)) + "</div>";
     lv = S.fac.engine;
     h += '<div class="card"><div class="info"><span class="name">증기 엔진</span><span class="lv">Lv' + lv + "</span>" +
-         '<div class="stat">에테르 초당 ' + fmt1(engineEtherRate(lv)) + " → " + fmt1(engineEtherRate(lv + 1)) + '</div><div class="desc">광맥의 에테르를 끌어올린다. 꺼둔 동안에도 돌아간다.</div></div>' +
+         '<div class="stat">에테르 초당 ' + fmt1(engineEtherRate(lv)) + " → " + fmt1(engineEtherRate(lv + 1)) + '</div><div class="desc">' + (MODE == "camp" ? "광맥의 에테르를 끌어올린다. 전투 중에만 돌아간다." : "광맥의 에테르를 끌어올린다. 꺼둔 동안에도 돌아간다.") + "</div></div>" +
          buyBtn("engine", "", "강화", engineCost(lv)) + "</div>";
     lv = S.fac.factory;
-    let factoryOpen = S.bestWave >= 15 || S.wave >= FACILITIES.factory.unlockWave;
-    if (!factoryOpen) {
-        h += '<div class="card locked"><div class="info"><span class="name">공장</span><div class="desc">2장(16웨이브)부터 지을 수 있어요. 강철을 직접 생산한다.</div></div></div>';
+    let fm = (MODE == "camp") ? CAMP_FACTORY_MULT : 1;
+    if (!factoryAllowed()) {
+        let when = (MODE == "camp") ? "2장 작전부터 지을 수 있어요." : "16웨이브부터 지을 수 있어요.";
+        h += '<div class="card locked"><div class="info"><span class="name">공장</span><div class="desc">' + when + " 강철을 직접 생산한다.</div></div></div>";
     } else {
         h += '<div class="card"><div class="info"><span class="name">공장</span>' + (lv > 0 ? '<span class="lv">Lv' + lv + "</span>" : "") +
-             '<div class="stat">강철 분당 ' + fmt1(factorySteelRate(lv) * 60) + " → " + fmt1(factorySteelRate(lv + 1) * 60) + '</div><div class="desc">보급이 끊긴 교두보의 생명줄. 꺼둔 동안에도 돌아간다.</div></div>' +
+             '<div class="stat">강철 분당 ' + fmt1(factorySteelRate(lv) * 60 * fm) + " → " + fmt1(factorySteelRate(lv + 1) * 60 * fm) + '</div><div class="desc">' + (MODE == "camp" ? "보급이 끊긴 교두보의 생명줄. 전투 중에만 돌아간다." : "보급이 끊긴 교두보의 생명줄. 꺼둔 동안에도 돌아간다.") + "</div></div>" +
              buyBtn("factory", "", lv > 0 ? "강화" : "건설", factoryCost(lv)) + "</div>";
     }
     h += '<div class="sec">요새 증축</div>';
-    if (S.floors < MAX_FLOORS) {
-        h += '<div class="card"><div class="info"><span class="name">' + S.floors + "층 → " + (S.floors + 1) + '층</span><div class="desc">포대 칸 2개와 영웅 자리 1개가 늘어난다.</div></div>' +
-             buyBtn("floor", "", "증축", FLOOR_COST[S.floors + 1]) + "</div>";
+    if (S.floors < floorCap()) {
+        h += '<div class="card"><div class="info"><span class="name">' + S.floors + "층 → " + (S.floors + 1) + '층</span><div class="desc">포대 칸 2개와 영웅 자리 2개가 늘어난다.</div></div>' +
+             buyBtn("floor", "", "증축", floorCost(S.floors + 1)) + "</div>";
+    } else if (floorCap() < MAX_FLOORS) {
+        h += '<div class="card"><div class="info"><span class="name">' + S.floors + '층 요새</span><div class="desc">이 작전의 증축 한도예요.</div></div><button class="buy max">한도</button></div>';
     } else {
-        h += '<div class="card"><div class="info"><span class="name">3층 요새</span><div class="desc">1차 버전의 최대 높이예요. 더 높은 증축은 3장에서.</div></div><button class="buy max">최대</button></div>';
+        h += '<div class="card"><div class="info"><span class="name">3층 요새</span><div class="desc">지금 버전의 최대 높이예요. 더 높은 증축은 3장에서.</div></div><button class="buy max">최대</button></div>';
     }
-    let ch = chapterOf(S.wave);
+    let sup = supplyBonus();
     h += '<div class="sec">본국 보급</div><div class="hint">' +
-         (ch.supply > 0 ? "본국 보급 중: 웨이브 클리어 보상 +" + Math.round(ch.supply * 100) + "%" : "보급 중단: 공장과 증기 엔진으로 자립해야 해요.") + "</div>";
+         (sup > 0 ? "본국 보급 중: " + (MODE == "camp" ? "라운드" : "웨이브") + " 클리어 보상 +" + Math.round(sup * 100) + "%" +
+                    (MODE == "camp" ? "" : " (" + INFINITE_SUPPLY_UNTIL + "웨이브까지)")
+                  : "보급 중단: 공장과 증기 엔진으로 자립해야 해요.") + "</div>";
     return h;
 }
 
 function logTabHtml() {
-    let h = '<div class="sec">진행</div>';
-    h += row("현재", chapterOf(S.wave).name + " · 웨이브 " + S.wave);
-    h += row("최고 기록", "웨이브 " + S.bestWave);
-    h += row("처치한 마물", fmt(S.stats.kills));
-    h += row("쓰러뜨린 여왕", S.stats.bossKills + "마리");
-    h += row("방어 실패", S.stats.fails + "번");
-    h += row("플레이 시간", fmtTime(S.stats.playSec));
+    let h = "";
+    if (MODE == "camp") {
+        h += '<div class="sec">작전 ' + OP.id + " " + OP.name + "</div>";
+        h += '<div class="hint">' + OP.brief + "</div>";
+        h += row("라운드", Math.min(S.wave, OP.rounds) + " / " + OP.rounds + (OP.boss ? " (마지막 라운드 보스)" : ""));
+        if (C.run) h += row("예비대", C.run.reserves + "번 남음 · 지금까지 " + C.run.fails + "번 투입");
+        h += row("최고 기록", C.stars[OP.id] ? starText(C.stars[OP.id]) : "아직 없음");
+        h += row("처치한 마물", fmt(S.stats.kills));
+        h += '<div class="btnrow"><button class="wbtn" data-act="op-list">작전 목록 (진행 저장)</button>' +
+             (C.run ? '<button class="wbtn danger" data-act="op-abandon">작전 포기</button>' : "") + "</div>";
+    } else {
+        h += '<div class="sec">무한 방어</div>';
+        h += row("현재", "웨이브 " + S.wave);
+        h += row("최고 기록", "웨이브 " + S.bestWave);
+        h += row("처치한 마물", fmt(S.stats.kills));
+        h += row("쓰러뜨린 여왕", S.stats.bossKills + "마리");
+        h += row("방어 실패", S.stats.fails + "번");
+        h += row("플레이 시간", fmtTime(S.stats.playSec));
+    }
+    h += '<div class="btnrow"><button class="wbtn" data-act="to-title">처음 화면으로</button></div>';
     h += '<div class="sec" style="margin-top:12px">설정</div><div class="btnrow">';
     h += tog("auto", "자동 진행", S.settings.auto) + tog("autoSkill", "스킬 자동 사용", S.settings.autoSkill) + tog("shake", "화면 흔들림", S.settings.shake);
     h += "</div>";
-    let seen = [];
-    for (let k in STORY) if (S.story[k]) seen.push(k);
-    if (seen.length > 0) {
-        h += '<div class="sec">스토리 다시 보기</div><div class="btnrow">';
-        for (let i = 0; i < seen.length; i++) h += '<button class="wbtn" data-act="replay" data-arg="' + seen[i] + '">' + STORY[seen[i]].title + "</button>";
-        h += "</div>";
+    if (MODE == "camp") {
+        let seen = [];
+        for (let k in STORY) if (C.story[k]) seen.push(k);
+        if (seen.length > 0) {
+            h += '<div class="sec">스토리 다시 보기</div><div class="btnrow">';
+            for (let i = 0; i < seen.length; i++) h += '<button class="wbtn" data-act="replay" data-arg="' + seen[i] + '">' + STORY[seen[i]].title + "</button>";
+            h += "</div>";
+        }
     }
-    h += '<div class="sec">세이브</div><div class="hint">앱 안에 자동 저장돼요. 폰을 바꾸거나 앱을 지우기 전에는 세이브 코드를 따로 보관하세요.</div>';
+    let what = (MODE == "camp") ? "캠페인" : "무한 방어";
+    h += '<div class="sec">세이브 (' + what + ')</div><div class="hint">앱 안에 자동 저장돼요. 두 모드는 세이브가 따로예요. 폰을 바꾸거나 앱을 지우기 전에는 세이브 코드를 따로 보관하세요.</div>';
     h += '<div class="btnrow"><button class="wbtn" data-act="export">세이브 코드 만들기</button><button class="wbtn" data-act="import">세이브 코드 불러오기</button></div>';
-    h += '<div class="btnrow"><button class="wbtn danger" data-act="reset">처음부터 다시</button></div>';
-    h += '<div class="hint">빌드 ' + (typeof BUILD_NUMBER != "undefined" ? BUILD_NUMBER : "-") + " · 1차 버전</div>";
+    h += '<div class="btnrow"><button class="wbtn danger" data-act="reset">' + what + " 처음부터 다시</button></div>";
+    h += '<div class="hint">빌드 ' + (typeof BUILD_NUMBER != "undefined" ? BUILD_NUMBER : "-") + "</div>";
     return h;
 }
 function row(a, b) { return '<div class="row"><span>' + a + "</span><span>" + b + "</span></div>"; }
@@ -377,14 +446,27 @@ function handleAction(act, el) {
         else toast("금이나 에테르가 부족해요");
         break;
     }
-    case "hfloor": openHeroFloorPicker(arg); break;
-    case "sethfloor": {
+    case "hfloor": openHeroPlacePicker(arg); break;
+    case "hspot": {
         let p = arg.split(",");
-        let id = p[0], f = parseInt(p[1]);
-        // 그 층에 다른 영웅이 있으면 자리를 맞바꾼다
-        let other = (f >= 0) ? heroOnFloor(f) : null;
-        if (other && other != id) S.heroes[other].floor = S.heroes[id].floor;
-        S.heroes[id].floor = f;
+        openHeroSpotPicker(parseInt(p[0]), parseInt(p[1]));
+        break;
+    }
+    case "sethpos": {
+        // 값: "영웅,층,자리" (층 -1 = 대기). 그 자리에 다른 영웅이 있으면 맞바꾼다
+        let p = arg.split(",");
+        let id = p[0], f = parseInt(p[1]), k = parseInt(p[2]);
+        let me = S.heroes[id];
+        let other = (f >= 0) ? heroAt(f, k) : null;
+        if (other && other != id) { S.heroes[other].floor = me.floor; S.heroes[other].slot = me.slot; }
+        me.floor = f; me.slot = (f >= 0) ? k : 0;
+        closeModal(); afterBuy();
+        break;
+    }
+    case "clearspot": {
+        let p = arg.split(",");
+        let other = heroAt(parseInt(p[0]), parseInt(p[1]));
+        if (other) S.heroes[other].floor = -1;
         closeModal(); afterBuy();
         break;
     }
@@ -396,9 +478,10 @@ function handleAction(act, el) {
     case "engine":  if (pay(engineCost(S.fac.engine))) { S.fac.engine++; afterBuy(); } else toast("금이 부족해요"); break;
     case "factory": if (pay(factoryCost(S.fac.factory))) { S.fac.factory++; if (S.fac.factory == 1) toast("공장 건설 완료! 강철 생산 시작"); afterBuy(); } else toast("자원이 부족해요"); break;
     case "floor": {
-        if (pay(FLOOR_COST[S.floors + 1])) {
+        if (S.floors < floorCap() && pay(floorCost(S.floors + 1))) {
             S.floors++;
-            toast(S.floors + "층 증축 완료! 포대 칸 2개가 늘었어요");
+            autoPlaceHeroes();
+            toast(S.floors + "층 증축 완료! 포대 칸과 영웅 자리가 늘었어요");
             banner(S.floors + "층 증축", "teal", 1400);
             afterBuy();
         } else toast("자원이 부족해요");
@@ -409,9 +492,14 @@ function handleAction(act, el) {
     case "export": openExport(); break;
     case "import": openImport(); break;
     case "do-import": {
-        let s = importSaveCode($("import-text").value);
-        if (!s) { toast("세이브 코드가 올바르지 않아요"); break; }
-        S = s; storeSaveData(S); location.reload();
+        let got = importSaveCode($("import-text").value);
+        if (!got) { toast("세이브 코드가 올바르지 않아요"); break; }
+        // 세이브 코드 종류에 맞는 모드로 들어간다. 지금 모드는 저장하지 않는다 (덮어쓰기)
+        let target = got.kind;
+        if (got.kind == "inf") storeSaveData(got.data); else storeCampaign(got.data);
+        MODE = "";
+        try { sessionStorage.setItem(BOOT_KEY, target); } catch (e) { }
+        location.reload();
         break;
     }
     case "copy": {
@@ -421,24 +509,38 @@ function handleAction(act, el) {
         else { document.execCommand("copy"); toast("복사했어요"); }
         break;
     }
-    case "reset": openConfirm("처음부터 다시 시작할까요?", "지금까지의 진행이 모두 사라져요. 세이브 코드를 먼저 만들어 두면 되돌릴 수 있어요.", "reset2"); break;
-    case "reset2": localStorage.removeItem(SAVE_KEY); location.reload(); break;
+    case "reset": openConfirm((MODE == "camp" ? "캠페인을" : "무한 방어를") + " 처음부터 다시 시작할까요?", "이 모드의 진행이 모두 사라져요. 다른 모드는 그대로예요. 세이브 코드를 먼저 만들어 두면 되돌릴 수 있어요.", "reset2"); break;
+    case "reset2": {
+        localStorage.removeItem(MODE == "camp" ? CAMP_KEY : SAVE_KEY);
+        let target = MODE;
+        MODE = "";
+        try { sessionStorage.setItem(BOOT_KEY, target); } catch (e) { }
+        location.reload();
+        break;
+    }
+    case "to-title": rebootTo(""); break;
+    case "op-list": rebootTo("camp-list"); break;
+    case "op-go": rebootTo("op:" + arg); break;
+    case "op-abandon": openConfirm("작전을 포기할까요?", "이번 작전의 진행이 사라지고 작전 목록으로 돌아가요. 받은 별은 그대로예요.", "op-abandon2"); break;
+    case "op-abandon2": C.run = null; storeCampaign(C); rebootTo("camp-list"); break;
     case "close": closeModal(); break;
     }
 }
 
-function afterBuy() { refreshTab(true); updateHUD(); storeSaveData(S); }
+function afterBuy() { refreshTab(true); updateHUD(); saveGame(); }
 
 // ================================================================
 //  팝업
 // ================================================================
-function openModal(html, center, heroId) {
+function openModal(html, center, heroId, locked) {
     EL["modal"].innerHTML = '<div class="sheet">' + html + "</div>";
     EL["modal"].classList.remove("hidden");
     EL["modal"].classList.toggle("center", !!center);
+    EL["modal"].classList.toggle("modal-lock", !!locked);
     EL["modal"].setAttribute("data-hero", heroId || "");
 }
 function closeModal() {
+    EL["modal"].classList.remove("modal-lock");
     EL["modal"].classList.add("hidden");
     EL["modal"].innerHTML = "";
     EL["modal"].setAttribute("data-hero", "");
@@ -447,7 +549,7 @@ function isModalOpen() { return !EL["modal"].classList.contains("hidden"); }
 
 function openSlotPicker(f, s) {
     let cur = S.slots[f][s];
-    let h = "<h3>" + (f + 1) + "층 " + (s + 1) + "번 칸</h3>";
+    let h = "<h3>" + (f + 1) + "층 " + SLOT_NAMES[s] + " 포대 <small style=\"color:var(--muted);font-weight:400\">(" + (s == 0 ? "가까운 줄을 주로 맡아요" : "먼 줄을 주로 맡아요") + ")</small></h3>";
     for (let i = 0; i < TURRET_ORDER.length; i++) {
         let type = TURRET_ORDER[i];
         if (S.turretLv[type] <= 0) continue;
@@ -461,14 +563,41 @@ function openSlotPicker(f, s) {
     openModal(h);
 }
 
-function openHeroFloorPicker(id) {
-    let h = "<h3>" + HEROES[id].name + " 배치</h3>";
+// 영웅 한 명을 어디에 둘지 고른다 (영웅 탭의 '배치 변경')
+function openHeroPlacePicker(id) {
+    let me = S.heroes[id];
+    let h = "<h3>" + HEROES[id].name + ' 배치 <small style="color:var(--muted);font-weight:400">(같은 층 포대에 효과를 줘요)</small></h3><div class="spot-grid">';
     for (let f = S.floors - 1; f >= 0; f--) {
-        let other = heroOnFloor(f);
-        h += '<button class="pick' + (S.heroes[id].floor == f ? " cur" : "") + '" data-act="sethfloor" data-arg="' + id + "," + f + '"><div><b>' + (f + 1) + "층</b> " +
-             (other && other != id ? '<span style="color:var(--muted)">(' + HEROES[other].name + "와 자리 바꾸기)</span>" : "") + "</div></button>";
+        h += '<div class="spot-row"><span class="floor-name">' + (f + 1) + "층</span>";
+        for (let k = 0; k < HERO_SLOTS_PER_FLOOR; k++) {
+            let other = heroAt(f, k);
+            let cur = (me.floor == f && me.slot == k);
+            h += '<button class="spot' + (cur ? " cur" : "") + '" data-act="sethpos" data-arg="' + id + "," + f + "," + k + '">' +
+                 (other ? heroImage(other, "spot-art") : "") + "<span>" + HERO_SLOT_NAMES[k] + "<br>" +
+                 (cur ? "지금 자리" : (other ? HEROES[other].name.split(" ")[0] + "와 교대" : "비어 있음")) + "</span></button>";
+        }
+        h += "</div>";
     }
-    h += '<button class="pick" data-act="sethfloor" data-arg="' + id + ',-1"><div>대기 (배치 안 함)</div></button>';
+    h += '</div><button class="pick" data-act="sethpos" data-arg="' + id + ',-1,0"><div>대기 (배치 안 함, 효과 없음)</div></button>';
+    openModal(h);
+}
+
+// 자리 하나에 누구를 앉힐지 고른다 (포대 탭의 영웅 칸)
+function openHeroSpotPicker(f, k) {
+    let cur = heroAt(f, k);
+    let h = "<h3>" + (f + 1) + "층 " + HERO_SLOT_NAMES[k] + ' 자리 <small style="color:var(--muted);font-weight:400">(이 층 포대에 효과)</small></h3>';
+    let n = 0;
+    for (let i = 0; i < HERO_ORDER.length; i++) {
+        let id = HERO_ORDER[i];
+        let hs = S.heroes[id];
+        if (!hs.joined) continue;
+        n++;
+        h += '<button class="pick' + (cur == id ? " cur" : "") + '" data-act="sethpos" data-arg="' + id + "," + f + "," + k + '">' + heroImage(id, "pick-art") +
+             "<div><b>" + HEROES[id].name + "</b> Lv" + hs.lv + ' <span style="color:var(--muted)">' + (heroDeployed(id) ? heroPlaceText(hs) : "대기") + "</span>" +
+             '<div class="desc" style="color:var(--muted);font-size:11px">' + heroEffectText(id) + "</div></div></button>";
+    }
+    if (n == 0) h += '<div class="hint">아직 합류한 영웅이 없어요.</div>';
+    if (cur) h += '<button class="pick" data-act="clearspot" data-arg="' + f + "," + k + '"><div>비우기 (대기로 보내기)</div></button>';
     openModal(h);
 }
 
@@ -478,14 +607,15 @@ function openHeroDetail(id) {
     let h = '<div class="hero-detail ' + id + '"><button class="art-cover" data-act="art-view" data-arg="' + id +
             '" aria-label="일러스트 크게 보기">' + heroImage(id, "big") + '<span>크게 보기</span></button><div class="dossier">';
     h += '<h3><img class="insignia" alt="" src="art/ui/insignia.svg">' + H.name + '</h3>';
-    h += row("직책", H.role) + row("소속", H.unit) + row("레벨", "Lv" + hs.lv) + row("배치", hs.floor >= 0 ? (hs.floor + 1) + "층" : "대기");
+    h += row("직책", H.role) + row("소속", H.unit) + row("레벨", "Lv" + hs.lv) + row("배치", heroDeployed(id) ? heroPlaceText(hs) : "대기");
     h += '<p style="margin-top:8px">' + H.bio + "</p>";
     h += '<p style="color:var(--teal);font-size:12px">' + heroEffectText(id) + "</p></div></div>";
     h += '<div class="btnrow">' + buyBtn("hup", id, "강화", heroUpgradeCost(hs.lv)) +
          '<button class="wbtn" data-act="illust" data-arg="' + id + '">일러스트 바꾸기</button>' +
-         (ILLUST[id] ? '<button class="wbtn" data-act="illust-reset" data-arg="' + id + '">기본 원화로</button>' : "") +
+         (ILLUST[id] ? '<button class="wbtn" data-act="illust-reset" data-arg="' + id + '">' + (H.art ? "기본 원화로" : "기본 그림으로") + "</button>" : "") +
          '<button class="wbtn" data-act="close">닫기</button></div>';
-    h += '<div class="hint">갤러리에서 고른 그림은 이 기기에만 저장돼요. 언제든 기본 원화로 되돌릴 수 있어요.</div>';
+    h += '<div class="hint">' + (H.art ? "갤러리에서 고른 그림은 이 기기에만 저장돼요. 언제든 기본 원화로 되돌릴 수 있어요."
+                                      : "아직 원화가 없어서 임시 도트 초상화를 보여줘요. 갤러리에서 그림을 골라 넣을 수 있어요.") + "</div>";
     openModal(h, false, id);
 }
 
@@ -524,14 +654,14 @@ function onIllustFile() {
 }
 
 function openExport() {
-    let code = exportSaveCode(S);
+    let code = (MODE == "camp") ? exportSaveCode(C, "BBC1-") : exportSaveCode(S, "BBP1-");
     openModal("<h3>세이브 코드</h3><p>이 코드를 메모장 등에 보관하면 나중에 그대로 불러올 수 있어요. (일러스트는 포함되지 않아요)</p>" +
               '<textarea id="export-text" readonly>' + code + "</textarea>" +
               '<div class="btnrow"><button class="wbtn" data-act="copy">복사</button><button class="wbtn" data-act="close">닫기</button></div>', true);
 }
 function openImport() {
-    openModal("<h3>세이브 코드 불러오기</h3><p>지금 진행 상황은 덮어써져요.</p>" +
-              '<textarea id="import-text" placeholder="BBP1-로 시작하는 코드"></textarea>' +
+    openModal("<h3>세이브 코드 불러오기</h3><p>코드 종류에 맞는 모드의 진행 상황이 덮어써져요. (BBP1- 무한 방어, BBC1- 캠페인)</p>" +
+              '<textarea id="import-text" placeholder="BBP1- 또는 BBC1-로 시작하는 코드"></textarea>' +
               '<div class="btnrow"><button class="wbtn" data-act="do-import">불러오기</button><button class="wbtn" data-act="close">취소</button></div>', true);
 }
 function openConfirm(title, text, act) {
@@ -576,43 +706,59 @@ function toast(msg) {
 //  전투에서 불리는 함수들 (battle.js → 화면)
 // ================================================================
 function onWaveStart(w) {
-    let isBoss = (w % 10 == 0);
-    if (!isBoss) banner("웨이브 " + w, "", 1000);
+    if (B.bossWave) return;     // 보스 웨이브는 보스 등장 경고로 대신한다
+    if (MODE == "camp") banner(w == OP.rounds ? "마지막 라운드" : "라운드 " + w + " / " + OP.rounds, "", 1000);
+    else banner("웨이브 " + w, "", 1000);
 }
 function onWaveCleared(w, gold, steel) {
+    if (MODE == "camp" && w >= OP.rounds) return;    // 작전 결과 창이 대신 뜬다
     banner("방어 성공", "", 1700, "금 +" + fmt(gold) + " · 강철 +" + fmt(steel));
 }
 function onWaveFailed(w) {
+    if (MODE == "camp") {
+        if (C.run && C.run.lost) banner("방어 실패", "red", 2800, "예비대가 모두 소진됐어요");
+        else banner("방어 실패", "red", 2400, "예비대 투입 · 남은 예비대 " + (C.run ? C.run.reserves : 0));
+        return;
+    }
     banner("방어 실패", "red", 2400, "요새를 재정비하고 다시 도전해요");
     if (S.stats.fails <= 3) setTimeout(function () { toast("포대를 강화하거나 성벽을 올려 보세요"); }, 1200);
 }
-function onBossSpawn(e) { banner("경고: " + e.def.name + " 접근", "red", 2200, "개틀링과 코일만 하늘을 칠 수 있어요"); }
+function onBossSpawn(e) { banner("경고: " + e.def.name + " 접근", "red", 2200, "개틀링과 코일, 일부 영웅만 하늘을 칠 수 있어요"); }
 function onBossKilled(e) { banner(e.def.name + " 격파!", "teal", 2200, "강철 +" + e.def.steel); }
 
-// 새 웨이브로 넘어갈 때: 영웅 합류, 스토리, 시설 해금
+// 새 웨이브로 넘어갈 때: 영웅 합류, 시설 해금, 처음 하는 사람을 위한 짧은 안내
 function onWaveAdvance(w) {
-    checkHeroJoins(false);
-    if (STORY["after_" + (w - 1)] && !S.story["after_" + (w - 1)]) queueStory("after_" + (w - 1));
-    if (STORY["before_" + w] && !S.story["before_" + w]) queueStory("before_" + w);
-    if (w == FACILITIES.factory.unlockWave) toast("공장을 지을 수 있어요 (기지 탭)");
-    // 처음 하는 사람을 위한 짧은 안내
-    if (w == 2) toast("금으로 개틀링을 강화해 보세요 (포대 탭)");
-    if (w == 4 && S.turretLv.mortar == 0) toast("강철 20이면 연금 박격포를 해금할 수 있어요");
-    if (w == 7) toast("기지 탭에서 성벽과 증기 엔진도 키울 수 있어요");
-    if (w == 9) toast("다음은 보스! 오른쪽 위 스킬 버튼을 아껴 두세요");
-    storeSaveData(S);
+    if (MODE == "camp") {
+        if (OP.id == "1-1" && w == 2) toast("금으로 개틀링을 강화해 보세요 (포대 탭)");
+        if (OP.id == "1-1" && w == 4) toast("기지 탭에서 성벽과 증기 엔진도 키울 수 있어요");
+        if (OP.id == "1-2" && w == 2 && S.turretLv.mortar == 0) toast("강철 20이면 연금 박격포를 해금할 수 있어요");
+        if (OP.boss && w == OP.rounds) toast("다음은 보스! 오른쪽 위 스킬 버튼을 아껴 두세요");
+    } else {
+        checkHeroJoins(false);
+        if (w == FACILITIES.factory.unlockWave) toast("공장을 지을 수 있어요 (기지 탭)");
+        if (w == 2) toast("금으로 개틀링을 강화해 보세요 (포대 탭)");
+        if (w == 4 && S.turretLv.mortar == 0) toast("강철 20이면 연금 박격포를 해금할 수 있어요");
+        if (w == 7) toast("기지 탭에서 성벽과 증기 엔진도 키울 수 있어요");
+        if (w == 9) toast("다음은 보스! 오른쪽 위 스킬 버튼을 아껴 두세요");
+    }
+    saveGame();
     refreshTab(true);
 }
 
+// 무한 방어: 정해진 웨이브에 영웅이 합류한다 (캠페인은 작전을 시작할 때 합류)
 function checkHeroJoins(silent) {
+    if (MODE != "inf") return;
     for (let i = 0; i < HERO_ORDER.length; i++) {
         let id = HERO_ORDER[i];
         let hs = S.heroes[id];
         if (hs.joined || S.wave < HEROES[id].joinWave) continue;
         hs.joined = true;
         hs.floor = -1;
-        for (let f = 0; f < S.floors; f++) if (!heroOnFloor(f)) { hs.floor = f; break; }
-        if (!silent) toast(HEROES[id].name + " 합류!");
+        autoPlaceHeroes();
+        if (!silent) {
+            toast(HEROES[id].name + " 합류! (" + (hs.floor >= 0 ? heroPlaceText(hs) + " 배치" : "빈 자리가 없어 대기 중") + ")");
+            banner(HEROES[id].role + " 합류", "teal", 1800, HEROES[id].name);
+        }
     }
 }
 
@@ -627,7 +773,8 @@ function queueStory(key, replay) {
 function playNextStory() {
     if (storyQueue.length == 0) { storyState = null; B.paused = false; EL["story"].classList.add("hidden"); return; }
     let item = storyQueue.shift();
-    S.story[item.key] = true;
+    storyFlags()[item.key] = true;
+    saveGame();
     storyState = { key: item.key, line: 0, shown: 0, timer: 0 };
     B.paused = true;
     EL["story"].classList.remove("hidden");
@@ -680,12 +827,16 @@ function advanceStory() {
 function finishStory() { storyState = null; playNextStory(); }
 
 // 안드로이드 뒤로 가기: 팝업이나 스토리가 열려 있으면 닫고 true 를 돌려준다
+// 아무것도 안 열려 있으면 처음 화면으로. 처음 화면에서는 false (앱을 뒤로 보낸다)
 window.onAndroidBack = function () {
+    if (!MODE) return screenBack();
     if (storyState) { finishStory(); return true; }
     if (isModalOpen()) {
+        if (EL["modal"].classList.contains("modal-lock")) { rebootTo("camp-list"); return true; }
         if (EL["modal"].querySelector(".art-view")) openHeroDetail(EL["modal"].getAttribute("data-hero"));
         else closeModal();
         return true;
     }
-    return false;
+    rebootTo("");
+    return true;
 };

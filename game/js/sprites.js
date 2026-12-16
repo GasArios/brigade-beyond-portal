@@ -129,6 +129,7 @@ function hexToRgb(hex) {
 }
 
 // 버퍼 → 캔버스. white 가 true 면 모든 픽셀을 흰색으로 (피격 번쩍임용)
+// white 가 "dim" 이면 어둡고 푸르스름하게 (멀리 있는 마물용)
 function bToCanvas(b, white) {
     let cv = document.createElement("canvas");
     cv.width = b.w; cv.height = b.h;
@@ -137,7 +138,9 @@ function bToCanvas(b, white) {
     for (let i = 0; i < b.px.length; i++) {
         let c = b.px[i];
         if (c == null) continue;
-        let rgb = white ? [255, 255, 255] : hexToRgb(c);
+        let rgb = hexToRgb(c);
+        if (white == "dim") rgb = [rgb[0] * 0.72, rgb[1] * 0.72, rgb[2] * 0.80];
+        else if (white) rgb = [255, 255, 255];
         img.data[i * 4] = rgb[0]; img.data[i * 4 + 1] = rgb[1]; img.data[i * 4 + 2] = rgb[2]; img.data[i * 4 + 3] = 255;
     }
     cx.putImageData(img, 0, 0);
@@ -146,7 +149,7 @@ function bToCanvas(b, white) {
 
 // 한 장면(프레임)을 일반/번쩍임 두 장으로 만든다
 function makeFrame(b) {
-    return { img: bToCanvas(b, false), flash: bToCanvas(b, true), w: b.w, h: b.h };
+    return { img: bToCanvas(b, false), flash: bToCanvas(b, true), dim: bToCanvas(b, "dim"), w: b.w, h: b.h };
 }
 
 // ================================================================
@@ -426,6 +429,17 @@ function drawPortrait(id) {
     } else if (id == "alchemist") {
         bEllipse(b, 24, 27, 14.5, 11.5, c.hair);
         bEllipse(b, 24, 31, 12, 6, c.hairDark);
+    } else if (id == "marksman") {
+        bEllipse(b, 24, 24, 20, 21, c.outfitDark);          // 두건 뒤판
+        bEllipse(b, 24, 24, 18, 19, c.outfit);
+    } else if (id == "warden") {
+        bRect(b, 7, 20, 34, 28, c.hair);                      // 길게 늘어진 머리
+        bLine(b, 10, 26, 9, 47, c.hairDark, 1); bLine(b, 38, 26, 39, 47, c.hairDark, 1);
+        bLine(b, 14, 34, 13, 47, c.hairDark, 1); bLine(b, 34, 34, 35, 47, c.hairDark, 1);
+    } else if (id == "quartermaster") {
+        bEllipse(b, 7, 30, 4, 11, c.hair);                    // 옆으로 묶은 머리
+        bEllipse(b, 7.5, 32, 2, 8, c.hairDark);
+        bRect(b, 7, 18, 4, 3, c.trim);
     }
     bEllipse(b, 24, 21, 15.5, 15, c.hair);
 
@@ -446,6 +460,19 @@ function drawPortrait(id) {
         bTri(b, 17, 36, 31, 36, 24, 46, c.outfitDark);
         bEllipse(b, 24, 39, 2.2, 2.2, c.accent); bSet(b, 23, 38, "#d8f7df");
         bRect(b, 14, 42, 3, 5, c.trim); bRect(b, 31, 42, 3, 5, c.trim);
+    } else if (id == "marksman") {
+        bTri(b, 18, 36, 30, 36, 24, 43, c.outfitDark);
+        bRect(b, 22, 40, 4, 3, "#7a4a2a"); bRect(b, 23, 41, 2, 1, c.accent);
+        bLine(b, 12, 39, 20, 47, "#7a4a2a", 2);
+    } else if (id == "warden") {
+        bRect(b, 18, 34, 12, 5, c.outfitDark);                // 높은 깃
+        bRect(b, 18, 38, 12, 1, c.accent);
+        bTri(b, 20, 39, 28, 39, 24, 47, c.accent);
+        bEllipse(b, 24, 42, 1.8, 1.8, c.trim);
+    } else if (id == "quartermaster") {
+        bTri(b, 19, 36, 29, 36, 24, 43, "#e8e0c8");
+        bLine(b, 14, 38, 30, 47, "#7a4a2a", 2);               // 가방끈
+        bRect(b, 33, 41, 4, 2, c.trim);                       // 완장
     }
 
     // --- 얼굴 ---
@@ -526,6 +553,36 @@ function drawPortrait(id) {
         bRect(b, 22, 6, 3, 4, "#c9a227"); bSet(b, 23, 7, c.outfit);
         // 바보털
         bLine(b, 20, 12, 18, 9, c.hair, 1);
+    } else if (id == "marksman") {
+        bEllipse(b, 24, 9, 18, 7, c.outfit);                  // 두건 앞자락
+        bEllipse(b, 24, 6, 13, 3, c.trim);
+        bRect(b, 8, 12, 4, 20, c.outfit); bRect(b, 36, 12, 4, 20, c.outfit);
+        // 오른쪽 눈의 조준경
+        bEllipse(b, 30, 24.5, 4.6, 4.6, c.accent);
+        bEllipse(b, 30, 24.5, 3.2, 3.2, "#58f1d8");
+        bSet(b, 29, 23, "#e0fffb");
+        bLine(b, 34, 24, 37, 22, c.accent, 1);
+    } else if (id == "warden") {
+        // 머리 위 결계 고리
+        for (let k = 0; k < 40; k++) {
+            let a = k / 40 * Math.PI * 2;
+            bSet(b, Math.round(24 + 15 * Math.cos(a)), Math.round(3 + 2.5 * Math.sin(a)), c.trim);
+        }
+        bRect(b, 14, 11, 20, 1, c.accent);
+        bEllipse(b, 24, 11, 1.6, 1.6, c.trim);
+    } else if (id == "quartermaster") {
+        bEllipse(b, 24, 9, 13, 4.5, "#6a4a3a");               // 약모
+        bRect(b, 11, 9, 26, 3, "#4a2e24");
+        bEllipse(b, 21, 7, 1.6, 1.6, c.accent);
+        // 둥근 안경
+        let frames = [[17.5, 24.5], [29.5, 24.5]];
+        for (let k = 0; k < frames.length; k++) {
+            for (let a = 0; a < 32; a++) {
+                let ang = a / 32 * Math.PI * 2;
+                bSet(b, Math.round(frames[k][0] + 4.2 * Math.cos(ang)), Math.round(frames[k][1] + 3.6 * Math.sin(ang)), c.accent);
+            }
+        }
+        bRect(b, 22, 24, 4, 1, c.accent);
     }
     return bOutline(b, "#2a1c18");
 }

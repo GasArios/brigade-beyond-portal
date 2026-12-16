@@ -50,11 +50,7 @@ function newSave() {
         floors: 1,
         slots: [["gatling", null], [null, null], [null, null]],   // [층][칸] = 포대 종류
         turretLv: { gatling: 1, mortar: 0, fieldgun: 0, coil: 0 }, // 0 = 잠김
-        heroes: {
-            engineer:  { joined: false, lv: 1, floor: 0 },
-            gunner:    { joined: false, lv: 1, floor: -1 },
-            alchemist: { joined: false, lv: 1, floor: -1 }
-        },
+        heroes: newHeroStates(),           // 영웅별 { 합류 여부, 레벨, 층(-1 = 대기), 자리(0 왼쪽, 1 오른쪽) }
         fac: { wall: 1, engine: 1, factory: 0 },
         story: {},                       // 본 스토리 기록
         stats: { kills: 0, playSec: 0, fails: 0, bossKills: 0 },
@@ -62,6 +58,27 @@ function newSave() {
         lastSeen: Date.now(),
         lastWaveGoldPerSec: 0
     };
+}
+
+function newHeroStates() {
+    let h = {};
+    for (let i = 0; i < HERO_ORDER.length; i++) h[HERO_ORDER[i]] = { joined: false, lv: 1, floor: -1, slot: 0 };
+    return h;
+}
+
+// 예전 세이브는 층마다 영웅이 한 명이었다. 자리 번호가 없으면 그 층의 빈 자리에 앉힌다
+function fixHeroSlots(s) {
+    let used = {};
+    for (let i = 0; i < HERO_ORDER.length; i++) {
+        let h = s.heroes[HERO_ORDER[i]];
+        if (h.floor < 0) continue;
+        if (h.slot == undefined || used[h.floor + "," + h.slot]) {
+            h.slot = used[h.floor + ",0"] ? 1 : 0;
+            if (used[h.floor + "," + h.slot]) h.floor = -1;   // 두 자리가 다 찼으면 대기
+        }
+        if (h.floor >= 0) used[h.floor + "," + h.slot] = true;
+    }
+    return s;
 }
 
 // 예전 세이브에 새 항목이 없으면 기본값으로 채운다
@@ -78,7 +95,7 @@ function mergeDefaults(target, def) {
 function loadSaveData() {
     try {
         let text = localStorage.getItem(SAVE_KEY);
-        if (text) return mergeDefaults(JSON.parse(text), newSave());
+        if (text) return fixHeroSlots(mergeDefaults(JSON.parse(text), newSave()));
     } catch (e) { console.warn("세이브 읽기 실패", e); }
     return newSave();
 }
@@ -90,17 +107,61 @@ function storeSaveData(s) {
     } catch (e) { console.warn("세이브 쓰기 실패", e); }
 }
 
-// 세이브 코드: 세이브 데이터를 한 줄 문자열로 바꾼다 (한글이 섞여도 되게 인코딩)
-function exportSaveCode(s) {
-    let json = JSON.stringify(s);
-    return "BBP1-" + btoa(unescape(encodeURIComponent(json)));
+// ---------- 캠페인 세이브 (무한 방어와 완전히 따로) ----------
+const CAMP_KEY = "brigade_campaign_v1";
+
+function newCampaign() {
+    return {
+        version: 1,
+        stars: {},                 // 작전 번호 → 받은 별 (1~3)
+        joined: {},                // 캠페인에서 합류한 영웅
+        story: {},                 // 본 스토리 기록
+        run: null,                 // 진행 중인 작전 { op, reserves, fails, state }
+        stats: { clears: 0, fails: 0, playSec: 0 },
+        settings: { auto: true, speed: 1, autoSkill: false, shake: true, collapsed: false, tab: "turret" }
+    };
 }
+
+function loadCampaign() {
+    try {
+        let text = localStorage.getItem(CAMP_KEY);
+        if (text) {
+            let c = mergeDefaults(JSON.parse(text), newCampaign());
+            if (c.run && !findOperation(c.run.op)) c.run = null;
+            if (c.run) {
+                c.run.state = fixHeroSlots(mergeDefaults(c.run.state, newSave()));
+                c.run.state.settings = c.settings;     // 설정은 캠페인 전체가 함께 쓴다
+            }
+            return c;
+        }
+    } catch (e) { console.warn("캠페인 세이브 읽기 실패", e); }
+    return newCampaign();
+}
+
+function storeCampaign(c) {
+    try { localStorage.setItem(CAMP_KEY, JSON.stringify(c)); }
+    catch (e) { console.warn("캠페인 세이브 쓰기 실패", e); }
+}
+
+// 세이브 코드: 세이브 데이터를 한 줄 문자열로 바꾼다 (한글이 섞여도 되게 인코딩)
+// BBP1- = 무한 방어, BBC1- = 작전 캠페인
+function exportSaveCode(s, prefix) {
+    let json = JSON.stringify(s);
+    return prefix + btoa(unescape(encodeURIComponent(json)));
+}
+// 돌려주는 값: { kind: "inf" 또는 "camp", data: 세이브 } 또는 null
 function importSaveCode(code) {
     code = code.trim();
-    if (code.indexOf("BBP1-") != 0) return null;
+    let kind = null;
+    if (code.indexOf("BBP1-") == 0) kind = "inf";
+    else if (code.indexOf("BBC1-") == 0) kind = "camp";
+    else return null;
     try {
         let json = decodeURIComponent(escape(atob(code.substring(5))));
-        return mergeDefaults(JSON.parse(json), newSave());
+        let data = JSON.parse(json);
+        if (kind == "inf") data = fixHeroSlots(mergeDefaults(data, newSave()));
+        else data = mergeDefaults(data, newCampaign());
+        return { kind: kind, data: data };
     } catch (e) { return null; }
 }
 

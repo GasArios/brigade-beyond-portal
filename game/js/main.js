@@ -6,7 +6,7 @@
 // ================================================================
 
 const STEP = 1 / 60;          // 전투 계산 간격 (초)
-const BASE_LOGICAL_H = 176;   // 전장 도트 해상도의 기준 세로 크기
+const BASE_LOGICAL_H = 196;   // 전장 도트 해상도의 기준 세로 크기
 
 let ctx = null;
 let lastTime = 0;
@@ -26,13 +26,20 @@ function resizeView() {
 
     let oldGround = VIEW.ground;
     VIEW.w = lw; VIEW.h = lh; VIEW.scale = scale;
-    VIEW.ground = lh - 20;
+    VIEW.ground = lh - 12;          // 깊이 띠의 맨 앞 땅 선
     // 이미 있는 적과 이펙트도 새 땅 높이에 맞춰 옮긴다
     let dy = VIEW.ground - oldGround;
     if (B && dy != 0) {
-        for (let i = 0; i < B.enemies.length; i++) B.enemies[i].y += dy;
-        for (let i = 0; i < B.projectiles.length; i++) { B.projectiles[i].y += dy; if (B.projectiles[i].ty != undefined) B.projectiles[i].ty += dy; }
-        for (let i = 0; i < B.particles.length; i++) B.particles[i].y += dy;
+        // 마물은 '세계 좌표(x, 깊이 z)'로 저장되어 있어서 옮길 필요가 없다
+        for (let i = 0; i < B.projectiles.length; i++) {
+            let p = B.projectiles[i];
+            if (p.sy != undefined) p.sy += dy;
+            if (p.sty != undefined) p.sty += dy;
+        }
+        for (let i = 0; i < B.particles.length; i++) {
+            B.particles[i].y += dy;
+            if (B.particles[i].floorY != undefined) B.particles[i].floorY += dy;
+        }
         B.lines = []; B.texts = [];
     }
     const cv = EL["cv"];
@@ -45,14 +52,16 @@ function resizeView() {
     fortCacheKey = "";
 }
 
-// 생산 시설: 실제 시간 기준으로 돈다 (배속과 무관)
-function produce(realDt) {
-    S.ether += engineEtherRate(S.fac.engine) * realDt;
-    S.steel += factorySteelRate(S.fac.factory) * realDt;
+// 생산 시설. 무한 방어는 실제 시간 기준 (배속과 무관, 꺼둔 동안에도),
+// 캠페인은 전투 중인 시간만 (라운드 사이에 기다려서 자원을 모으지 못하게)
+function produce(dt) {
+    S.ether += engineEtherRate(S.fac.engine) * dt;
+    S.steel += factorySteelRate(S.fac.factory) * dt * (MODE == "camp" ? CAMP_FACTORY_MULT : 1);
 }
 
-// 꺼둔 동안의 보상
+// 꺼둔 동안의 보상 (무한 방어만)
 function applyOffline(sec) {
+    if (MODE != "inf") return;
     sec = Math.min(sec, OFFLINE_MAX_SEC);
     if (sec < 60) return;
     let gains = {
@@ -71,13 +80,15 @@ function frame(now) {
     if (realDt < 0) realDt = 0;
 
     S.stats.playSec += realDt;
-    produce(realDt);
+    if (MODE == "camp") C.stats.playSec += realDt;
+    else produce(realDt);
     updateStory(realDt);
 
     if (!B.paused) {
         simAcc += realDt * S.settings.speed;
         let steps = 0;
         while (simAcc >= STEP && steps < 12) {
+            if (MODE == "camp" && B.phase == "fight") produce(STEP);
             updateBattle(STEP);
             gameTime += STEP;
             simAcc -= STEP;
@@ -91,40 +102,45 @@ function frame(now) {
     hudTimer += realDt; tabTimer += realDt; saveTimer += realDt;
     if (hudTimer > 0.1) { hudTimer = 0; updateHUD(); }
     if (tabTimer > 0.4) { tabTimer = 0; refreshTab(false); }
-    if (saveTimer > 10) { saveTimer = 0; storeSaveData(S); }
+    if (saveTimer > 10) { saveTimer = 0; saveGame(); }
 
     requestAnimationFrame(frame);
 }
 
-function main() {
-    S = loadSaveData();
-    let awaySec = (Date.now() - (S.lastSeen || Date.now())) / 1000;
-    buildSprites();
+// 모드가 정해지고 S 가 준비되면 불린다 (mode.js)
+function startGame() {
+    hideScreen();
     initUI();
     checkHeroJoins(true);
+    autoPlaceHeroes();
     initBattle();
     resizeView();
 
     window.addEventListener("resize", resizeView);
     if (window.ResizeObserver) new ResizeObserver(resizeView).observe(EL["field"]);
 
-    // 앱이 가려지면 저장, 다시 보이면 꺼둔 시간만큼 보상
+    // 앱이 가려지면 저장, 다시 보이면 꺼둔 시간만큼 보상 (무한 방어만)
     document.addEventListener("visibilitychange", function () {
-        if (document.hidden) storeSaveData(S);
+        if (document.hidden) saveGame();
         else {
-            let away = (Date.now() - S.lastSeen) / 1000;
-            if (away >= 60) applyOffline(away);
+            if (MODE == "inf") {
+                let away = (Date.now() - S.lastSeen) / 1000;
+                if (away >= 60) applyOffline(away);
+            }
             lastTime = performance.now();
         }
     });
-    window.addEventListener("pagehide", function () { storeSaveData(S); });
-
-    if (!S.story["before_1"]) queueStory("before_1");
-    else if (awaySec >= 60) applyOffline(awaySec);
+    window.addEventListener("pagehide", function () { saveGame(); });
 
     updateHUD();
     lastTime = performance.now();
     requestAnimationFrame(frame);
+}
+
+function main() {
+    buildSprites();
+    initScreens();
+    bootGame();
 }
 
 window.addEventListener("load", main);
