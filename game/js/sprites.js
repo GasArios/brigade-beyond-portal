@@ -346,71 +346,20 @@ function drawQueen(f) {
 }
 
 // ================================================================
-//  영웅 SD 도트 (오른쪽을 바라봄, 16×21)
+//  32×32 SD. 전장과 아이콘에 쓸 도트를 시작할 때 한 번만 그린다.
 // ================================================================
-const SKIN = "#f6d3b3", SKIN_D = "#e0aa86";
-
-function drawHeroSD(id, f) {
-    const c = HEROES[id].colors;
-    let b = makeBuf(17, 22);
-    let atk = (f == 1);
-    // 뒷머리
-    if (id == "engineer") {
-        bEllipse(b, 3.5, 10.5, 1.6, 3.4, c.hair);       // 양갈래
-        bEllipse(b, 12.5, 10.5, 1.6, 3.4, c.hair);
-    } else if (id == "gunner") {
-        bRect(b, 3, 6, 4, 10, c.hair);                   // 긴 머리
-        bRect(b, 3, 12, 2, 4, c.hairDark);
-    }
-    bEllipse(b, 8.5, 6.5, 5.4, 5.2, c.hair);
-    // 다리
-    bRect(b, 6, 18, 2, 3, c.outfitDark); bRect(b, 9, 18, 2, 3, c.outfitDark);
-    // 몸통
-    bRect(b, 5, 12, 7, 7, c.outfit);
-    bRect(b, 5, 17, 7, 1, c.outfitDark);
-    if (id == "engineer") { bRect(b, 7, 12, 3, 2, c.trim); bRect(b, 6, 14, 1, 4, c.accent); bRect(b, 10, 14, 1, 4, c.accent); }
-    if (id == "gunner")   { bRect(b, 7, 12, 3, 1, c.accent); bSet(b, 8, 14, c.accent); bSet(b, 8, 16, c.accent); bRect(b, 4, 12, 2, 1, c.accent); bRect(b, 11, 12, 2, 1, c.accent); }
-    if (id == "alchemist"){ bSet(b, 8, 13, c.accent); bRect(b, 5, 16, 7, 1, c.accent); }
-    // 얼굴
-    bEllipse(b, 9.2, 8.0, 3.9, 3.6, SKIN);
-    bSet(b, 9, 8, c.eye); bSet(b, 9, 9, c.eye);
-    bSet(b, 12, 8, c.eye); bSet(b, 12, 9, c.eye);
-    bSet(b, 11, 11, "#c46a6a");
-    // 앞머리
-    bRect(b, 5, 3, 9, 2, c.hair);
-    bSet(b, 6, 5, c.hair); bSet(b, 8, 5, c.hair); bSet(b, 11, 5, c.hair); bSet(b, 13, 5, c.hair); bSet(b, 13, 6, c.hair);
-    bSet(b, 7, 3, shade(c.hair, 0.35)); bSet(b, 8, 3, shade(c.hair, 0.35));
-    // 장비와 무기
-    if (id == "engineer") {
-        bRect(b, 5, 3, 9, 1, "#5a3a1e");
-        bRect(b, 7, 2, 2, 2, c.accent); bRect(b, 11, 2, 2, 2, c.accent);
-        bSet(b, 7, 2, "#4fd1c5"); bSet(b, 11, 2, "#4fd1c5");
-        // 렌치
-        if (atk) { bLine(b, 11, 14, 16, 12, "#9aa6b2", 1); bSet(b, 16, 11, "#9aa6b2"); }
-        else { bLine(b, 12, 13, 13, 18, "#9aa6b2", 1); bSet(b, 14, 13, "#9aa6b2"); }
-    } else if (id == "gunner") {
-        bEllipse(b, 8.5, 2.5, 5.3, 2.2, c.outfit);
-        bRect(b, 4, 3, 10, 1, c.outfitDark);
-        bRect(b, 9, 4, 6, 1, "#141a2a");
-        bSet(b, 8, 2, c.accent);
-        // 소총
-        if (atk) { bLine(b, 9, 13, 16, 12, "#3a2e26", 1); bSet(b, 16, 11, "#c9c9c9"); }
-        else { bLine(b, 10, 11, 14, 17, "#3a2e26", 1); }
-    } else if (id == "alchemist") {
-        bRect(b, 3, 3, 12, 1, c.outfitDark);
-        bTri(b, 5, 3, 13, 3, 6, -4, c.outfit);
-        bRect(b, 6, 2, 6, 1, c.accent);
-        // 플라스크
-        if (atk) { bRect(b, 14, 10, 2, 2, c.accent); bSet(b, 14, 9, "#e8e8e8"); bLine(b, 11, 13, 14, 11, c.outfit, 1); }
-        else { bRect(b, 12, 15, 2, 2, c.accent); bSet(b, 12, 14, "#e8e8e8"); }
-    }
-    return bOutline(b, "#24160f");
+function drawHeroSD(id) {
+    const art = SD_ART[id];
+    const b = makeBuf(SD_SIZE, SD_SIZE);
+    bMap(b, 0, 0, art.rows, Object.assign({}, SD_COLORS, art.colors));
+    return bToCanvas(b, false);
 }
 
 // ================================================================
 //  영웅 초상화 (48×48 흉상)
 // ================================================================
 function drawPortrait(id) {
+    const SKIN = "#f6d3b3", SKIN_D = "#e0aa86";
     const c = HEROES[id].colors;
     const W = 48;
     let b = makeBuf(W, W);
@@ -418,18 +367,7 @@ function drawPortrait(id) {
     const hairL = shade(c.hair, 0.38);
 
     // --- 뒷머리 ---
-    if (id == "engineer") {
-        bEllipse(b, 7.5, 32, 4.5, 12, c.hair); bEllipse(b, 40.5, 32, 4.5, 12, c.hair);
-        bEllipse(b, 8.5, 34, 2, 9, c.hairDark); bEllipse(b, 39.5, 34, 2, 9, c.hairDark);
-        bRect(b, 7, 20, 3, 3, c.accent); bRect(b, 38, 20, 3, 3, c.accent);
-    } else if (id == "gunner") {
-        bRect(b, 9, 20, 30, 28, c.hair);
-        bLine(b, 12, 26, 12, 47, c.hairDark, 1); bLine(b, 36, 26, 36, 47, c.hairDark, 1);
-        bLine(b, 16, 34, 15, 47, c.hairDark, 1); bLine(b, 32, 34, 33, 47, c.hairDark, 1);
-    } else if (id == "alchemist") {
-        bEllipse(b, 24, 27, 14.5, 11.5, c.hair);
-        bEllipse(b, 24, 31, 12, 6, c.hairDark);
-    } else if (id == "marksman") {
+    if (id == "marksman") {
         bEllipse(b, 24, 24, 20, 21, c.outfitDark);          // 두건 뒤판
         bEllipse(b, 24, 24, 18, 19, c.outfit);
     } else if (id == "warden") {
@@ -446,21 +384,7 @@ function drawPortrait(id) {
     // --- 목과 어깨(옷) ---
     bRect(b, 20, 31, 8, 7, SKIN_D);
     bEllipse(b, 24, 51, 19, 13, c.outfit);
-    if (id == "engineer") {
-        bTri(b, 19, 37, 29, 37, 24, 44, c.trim);
-        bLine(b, 16, 41, 18, 47, c.accent, 2); bLine(b, 32, 41, 30, 47, c.accent, 2);
-        bEllipse(b, 24, 45, 2.2, 2.2, c.accent); bSet(b, 24, 45, c.outfitDark);
-    } else if (id == "gunner") {
-        bRect(b, 18, 35, 12, 4, c.outfitDark);
-        bRect(b, 18, 38, 12, 1, c.accent);
-        bEllipse(b, 9, 41, 5, 2, c.accent); bEllipse(b, 39, 41, 5, 2, c.accent);
-        bSet(b, 24, 42, c.accent); bSet(b, 24, 45, c.accent);
-        bLine(b, 24, 39, 24, 47, c.outfitDark, 1);
-    } else if (id == "alchemist") {
-        bTri(b, 17, 36, 31, 36, 24, 46, c.outfitDark);
-        bEllipse(b, 24, 39, 2.2, 2.2, c.accent); bSet(b, 23, 38, "#d8f7df");
-        bRect(b, 14, 42, 3, 5, c.trim); bRect(b, 31, 42, 3, 5, c.trim);
-    } else if (id == "marksman") {
+    if (id == "marksman") {
         bTri(b, 18, 36, 30, 36, 24, 43, c.outfitDark);
         bRect(b, 22, 40, 4, 3, "#7a4a2a"); bRect(b, 23, 41, 2, 1, c.accent);
         bLine(b, 12, 39, 20, 47, "#7a4a2a", 2);
@@ -493,35 +417,18 @@ function drawPortrait(id) {
     let eyeR = [];
     for (let j = 0; j < eyeL.length; j++) eyeR.push(eyeL[j].split("").reverse().join(""));
     let eyeY = 22;
-    if (id == "gunner") {   // 날카로운 눈매: 위쪽 한 줄을 깎는다
-        eyeL[0] = ".KKKKK"; eyeR[0] = "KKKKK.";
-    }
     bMap(b, 15, eyeY, eyeL, eyePal);
     bMap(b, 27, eyeY, eyeR, eyePal);
     // 눈썹
-    if (id == "gunner") {
-        bLine(b, 15, 19, 20, 20, c.hairDark, 1); bLine(b, 27, 20, 32, 19, c.hairDark, 1);
-    } else {
-        bLine(b, 15, 19, 19, 19, c.hairDark, 1); bLine(b, 28, 19, 32, 19, c.hairDark, 1);
-    }
+    bLine(b, 15, 19, 19, 19, c.hairDark, 1); bLine(b, 28, 19, 32, 19, c.hairDark, 1);
     // 코, 입, 볼
     bSet(b, 24, 28, SKIN_D);
-    if (id == "engineer") {
-        bRect(b, 23, 30, 3, 1, mouth); bSet(b, 24, 31, "#e87d8a");
-    } else if (id == "gunner") {
-        bRect(b, 23, 30, 3, 1, mouth);
-    } else {
-        bSet(b, 22, 30, mouth); bSet(b, 23, 31, mouth); bSet(b, 24, 30, mouth); bSet(b, 25, 31, mouth); bSet(b, 26, 30, mouth);
-    }
-    if (id != "gunner") {
-        bRect(b, 15, 29, 3, 1, blush); bRect(b, 30, 29, 3, 1, blush);
-    }
+    bSet(b, 22, 30, mouth); bSet(b, 23, 31, mouth); bSet(b, 24, 30, mouth); bSet(b, 25, 31, mouth); bSet(b, 26, 30, mouth);
+    bRect(b, 15, 29, 3, 1, blush); bRect(b, 30, 29, 3, 1, blush);
 
     // --- 앞머리 ---
     bRect(b, 12, 9, 24, 5, c.hair);
-    let tips = (id == "gunner") ? [[12, 21], [16, 18], [20, 22], [25, 17], [29, 19], [33, 23]]
-             : (id == "alchemist") ? [[12, 18], [16, 17], [20, 18], [24, 17], [28, 18], [32, 17]]
-             : [[12, 20], [16, 18], [20, 19], [24, 17], [28, 19], [32, 20]];
+    const tips = [[12, 20], [16, 18], [20, 19], [24, 17], [28, 19], [32, 20]];
     for (let k = 0; k < tips.length; k++) {
         let x0 = tips[k][0], ty = tips[k][1];
         bTri(b, x0 - 0.5, 12, x0 + 5.5, 12, x0 + 2.5, ty, c.hair);
@@ -534,26 +441,7 @@ function drawPortrait(id) {
     bLine(b, 15, 9, 19, 8, hairL, 1); bLine(b, 27, 8, 31, 9, hairL, 1);
 
     // --- 장신구 ---
-    if (id == "engineer") {
-        bRect(b, 10, 10, 28, 2, "#5a3a1e");
-        bEllipse(b, 18.5, 10, 4, 3.6, c.accent); bEllipse(b, 18.5, 10, 2.4, 2.1, "#4fd1c5");
-        bEllipse(b, 29.5, 10, 4, 3.6, c.accent); bEllipse(b, 29.5, 10, 2.4, 2.1, "#4fd1c5");
-        bSet(b, 17, 9, "#d9fbf7"); bSet(b, 28, 9, "#d9fbf7");
-    } else if (id == "gunner") {
-        bEllipse(b, 24, 7, 15, 6, c.outfit);
-        bRect(b, 10, 8, 28, 4, c.outfitDark);
-        bRect(b, 10, 11, 28, 1, c.accent);
-        bEllipse(b, 24, 6.5, 2.6, 2.4, c.accent); bSet(b, 24, 6, "#fff3c4");
-        bEllipse(b, 25, 13, 13, 1.7, "#141a2a");
-    } else if (id == "alchemist") {
-        bEllipse(b, 24, 10.5, 19, 3.2, c.outfitDark);
-        bTri(b, 13, 10, 35, 10, 29, -2, c.outfit);
-        bTri(b, 27, 1, 31, -1, 38, 4, c.outfit);
-        bRect(b, 15, 7, 18, 2, c.accent);
-        bRect(b, 22, 6, 3, 4, "#c9a227"); bSet(b, 23, 7, c.outfit);
-        // 바보털
-        bLine(b, 20, 12, 18, 9, c.hair, 1);
-    } else if (id == "marksman") {
+    if (id == "marksman") {
         bEllipse(b, 24, 9, 18, 7, c.outfit);                  // 두건 앞자락
         bEllipse(b, 24, 6, 13, 3, c.trim);
         bRect(b, 8, 12, 4, 20, c.outfit); bRect(b, 36, 12, 4, 20, c.outfit);
@@ -697,18 +585,6 @@ function shortNum(n) {
 // ================================================================
 let SPR = {};
 
-// SVG를 한 번만 도트 크기로 구워 둔다. 읽는 동안이나 파일이 없으면 기존 SD를 쓴다.
-function loadHeroUnit(id) {
-    const img = new Image();
-    img.onload = function () {
-        let cv = document.createElement("canvas");
-        cv.width = 26; cv.height = 26;
-        cv.getContext("2d").drawImage(img, 0, 0, 26, 26);
-        SPR.unit[id] = cv;
-    };
-    img.src = "art/units/" + id + ".svg";
-}
-
 function buildSprites() {
     SPR.enemy = {
         beast:   [makeFrame(drawBeast(0)), makeFrame(drawBeast(1))],
@@ -719,13 +595,15 @@ function buildSprites() {
         queen:   [0, 1, 2, 3, 4, 5].map(f => makeFrame(drawQueen(f)))
     };
     SPR.unit = {};
-    SPR.hero = {};
+    SPR.unitIcon = {};
     SPR.portrait = {};
     for (let i = 0; i < HERO_ORDER.length; i++) {
         let id = HERO_ORDER[i];
-        loadHeroUnit(id);
-        SPR.hero[id] = [makeFrame(drawHeroSD(id, 0)), makeFrame(drawHeroSD(id, 1))];
-        SPR.portrait[id] = bToCanvas(drawPortrait(id), false).toDataURL();
+        const unit = drawHeroSD(id);
+        SPR.unit[id] = unit;
+        SPR.unitIcon[id] = unit.toDataURL();
+        // 전용 초상화가 열리지 않으면 같은 복장의 SD로 대체한다.
+        SPR.portrait[id] = HEROES[id].art ? SPR.unitIcon[id] : bToCanvas(drawPortrait(id), false).toDataURL();
     }
     SPR.icon = {};
     let icons = ["gold", "steel", "ether", "barrage", "overdrive", "repair"];
