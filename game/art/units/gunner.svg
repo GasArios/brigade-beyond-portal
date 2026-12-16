@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 26 26" shape-rendering="crispEdges">
+  <title>카트린 폰 하겐</title>
+  <!-- 은발과 양옆으로 넘긴 앞머리 -->
+  <path fill="#25172e" d="M5 7h1V5h1V4h1V3h2V2h2V1h6v1h2v2h1v2h1v3h1v4h-1v2h-2v1H7v-1H4V9h1z"/>
+  <path fill="#85748e" d="M5 9h1V7h1V5h2V4h2V3h2V2h4v1h2v2h1v2h1v2h1v4h-1v1H5z"/>
+  <path fill="#c1afc7" d="M6 9h1V6h1V5h1V4h2V3h1V2h3v1h1V2h2v1h1v2h1v2h1v3h-2V9H9v3H7v1H6z"/>
+  <path fill="#fff2ed" d="M6 9h1V7h1V6h1V5h2V4h3v1h-2v1h-1v1h-1v1H8v2H7v1H6zM16 3h2v1h1v2h-1V5h-1V4h-1z"/>
+  <!-- 포도주색 니트와 금장 조끼 -->
+  <path fill="#271631" d="M10 14h9v2h2v4h-2v5h-5v-2h-1v2H8v-3H7v-5h1v-2h2z"/>
+  <path fill="#303047" d="M9 16h10v4h-1v2H8v-2H7v-1h2z"/>
+  <path fill="#505169" d="M10 17h2v2h1v1h-2v-1h-1zM16 17h2v2h-1v1h-1zM8 21h3v1H8z"/>
+  <path fill="#782b49" d="M10 15h9v1h-2v1h-1v1h-1v1h-1v-1h-1v-1h-1v-1h-2zM8 17h2v3h-2zM18 17h2v3h-2z"/>
+  <path fill="#b64b60" d="M12 16h3v1h-3zM8 18h1v2H8zM18 17h1v2h-1z"/>
+  <path fill="#a78160" d="M11 21h6v1h-6zM16 19h2v1h-2zM17 17h1v2h-1z"/>
+  <path fill="#ffdf88" d="M17 17h1v1h-1zM15 18h1v1h-1zM16 19h1v1h-1zM14 21h1v1h-1zM9 23h2v1H9zM16 23h2v1h-2z"/>
+  <path fill="#ffe7ce" d="M9 19h2v1H9zM18 19h2v1h-2z"/>
+  <!-- 얼굴과 비스듬한 앞머리 -->
+  <path fill="#2a1931" d="M9 7h12v6h-1v1h-2v1h-1v1h-6v-1H9v-2H8V9h1z"/>
+  <path fill="#eba184" d="M10 8h10v5h-1v1h-2v1h-5v-1h-2z"/>
+  <path fill="#ffe7ce" d="M13 10h5V9h1v2h1v2h-1v1h-2v1h-5v-2h-1v-1h2z"/>
+  <path fill="#fff2ed" d="M10 7h10v1h-2v1h-2v1h-3v1h-2v2h-1v2H9v-2H8v-3h2z"/>
+  <path fill="#c1afc7" d="M8 8h3v2h-1v2H9v1H8zM14 8h4v1h-2v1h-2v1h-2v-1h1V9h1zM18 8h2v2h-1V9h-1z"/>
+  <path fill="#392038" d="M12 10h2v1h2v2h-3v-2h-1zM18 10h3v1h-1v2h-2zM15 14h2v1h-2z"/>
+  <path fill="#ed3557" d="M14 12h2v1h-2zM19 12h1v1h-1z"/>
+  <path fill="#ffe5c9" d="M14 11h1v1h-1zM18 10h1v1h-1z"/>
+  <!-- 가르마와 귀밑 잔머리 -->
+  <path fill="#85748e" d="M15 4h1v1h1v2h2v1h-2v1h-4V8h-2V7h2V6h1V5h1zM6 10h2V9h1v3H8v1H6zM9 7h1v1H9z"/>
+  <path fill="#eba184" d="M15 6h1v1h1v1h1v1h-5V8h1V7h1z"/>
+  <path fill="#ffe7ce" d="M15 8h1v1h1v1h-2z"/>
+  <path fill="#c1afc7" d="M11 6h3v1h-1v1h-2v2H9V8h1V7h1zM17 6h2v1h2v2h-1V8h-2V7h-1z"/>
+  <path fill="#fff2ed" d="M11 6h2v1h-1v1h-2v1H9V8h1V7h1zM18 5h1v1h1v1h1v1h-2V7h-1z"/>
+  <!-- 어깨 너머로 내린 굵은 땋은 머리 -->
+  <path fill="#3c253e" d="M5 11h3v1h1v1h1v2H9v1h1v2H9v2H8v2H5v-3h1v-1H5v-2H4v-2h1z"/>
+  <path fill="#85748e" d="M5 11h2v1h1v1h1v2H8v1h1v2H8v2H7v1H6v-2h1v-1H6v-2H5v-2h1v-1H5z"/>
+  <path fill="#c1afc7" d="M5 12h2v1h1v1H6v-1H5zM8 13h1v2H7v-1h1zM5 14h1v1h1v1h1v1H6v-1H5zM8 16h1v1H8zM6 19h2v1H7v1H6z"/>
+  <path fill="#fff2ed" d="M5 12h1v1H5zM8 13h1v1H8zM7 14h1v1H7zM5 15h1v1H5zM6 16h1v1H6zM7 17h1v1H7zM6 19h1v1H6z"/>
+  <path fill="#742d44" d="M6 18h3v1H6z"/>
+</svg>

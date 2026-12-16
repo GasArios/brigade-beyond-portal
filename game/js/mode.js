@@ -206,7 +206,7 @@ function initScreens() {
 function hideScreen() { screenEl().classList.add("hidden"); screenEl().innerHTML = ""; }
 
 function unitImg(id, cls) {
-    return '<img class="' + (cls || "unit") + '" alt="' + HEROES[id].name + '" src="' + SPR.unitIcon[id] + '">';
+    return '<img class="' + (cls || "unit") + '" alt="' + HEROES[id].name + '" src="art/units/' + id + '.svg">';
 }
 
 function showTitle() {

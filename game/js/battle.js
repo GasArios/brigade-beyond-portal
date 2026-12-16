@@ -297,7 +297,7 @@ function updateEnemies(dt) {
                     let c = enemyCenter(e);
                     // 요새 옆면의 같은 깊이 지점을 노린다
                     let tx = projX(FORT_X + FRONT_X1 - 3, e.z);
-                    let ty = projY(e.z, rand(10, FOUND_H + S.floors * WORLD_FLOOR_H - 6));
+                    let ty = projY(e.z, rand(10, FOUND_H + S.floors * FLOOR_H - 6));
                     let sx0 = c.x - e.w / 2 + 2;
                     let d = Math.hypot(tx - sx0, ty - c.y);
                     let sp = e.def.boss ? 130 : 160;
@@ -530,10 +530,10 @@ function updateHeroes(dt) {
         B.heroCd[id] -= dt;
         if (B.heroCd[id] > 0) continue;
         let p = heroPos(hs.floor, hs.slot);
-        let hx = p.x + 26, hy = p.y + 22;       // 시각 효과는 32×32 SD의 손에서 시작
-        let hw = heroWorld(hs.floor, hs.slot);   // 타깃 판정은 기존 세계 좌표 유지
+        let hx = p.x + 20, hy = p.y - 12;                       // 화면 위치 (발코니, 손 높이)
+        let hwx = hx, hwz = 0.05, hwalt = VIEW.ground - hy;      // 세계 위치 (앞면이라 깊이 0 근처)
         const A = H.attack;
-        let target = (A.kind == "snipe") ? findStrongest(hw.x, hw.z, hw.alt, A.range) : findTarget(hw.x, hw.z, hw.alt, A.range, true, true);
+        let target = (A.kind == "snipe") ? findStrongest(hwx, hwz, hwalt, A.range) : findTarget(hwx, hwz, hwalt, A.range, true, true);
         if (!target) continue;
         B.heroCd[id] = 1 / A.rate;
         B.heroAtkAnim[id] = 0.18;
