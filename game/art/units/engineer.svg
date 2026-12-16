@@ -6,14 +6,18 @@
   <path fill="#e08045" d="M2 7h1V5h4v1h1v2H5v2H4v4H3v-3H2z"/>
   <path fill="#ffbe79" d="M3 6h3v1H3zM2 8h1v2H2z"/>
   <path fill="#79304a" d="M6 6h3v4H6z"/>
-  <!-- 작업복, 주황색 안감, 공구 주머니 -->
+  <!-- 크림색 소매와 가죽 작업복 -->
   <path fill="#271e29" d="M7 14h12v2h2v5h-2v4h-5v-2h-1v2H8v-4H6v-6h1z"/>
-  <path fill="#625943" d="M7 16h12v2h1v2h-2v2H9v-2H7z"/>
-  <path fill="#a59670" d="M7 16h3v1H7zM8 17h3v3H8zM17 17h2v2h-2zM9 23h2v1H9zM16 23h2v1h-2z"/>
-  <path fill="#e68145" d="M7 15h5v1h2v2h-2v-1h-2v-1H7zM17 16h2v1h-2zM8 19h2v1H8z"/>
-  <path fill="#f4e5c9" d="M8 17h1v1H8zM9 18h1v1H9zM10 17h1v1h-1zM14 18h2v1h-2zM15 19h1v2h-1z"/>
-  <path fill="#3b2c2c" d="M11 17h1v4h5v1h-6zM17 18h1v3h-1z"/>
-  <path fill="#e6b468" d="M11 19h2v1h-2zM13 20h3v1h-3z"/>
+  <path fill="#733d34" d="M7 16h12v2h1v2h-2v2H9v-2H7z"/>
+  <path fill="#c38761" d="M7 16h3v1H7zM8 17h3v3H8zM17 17h2v2h-2zM9 23h2v1H9zM16 23h2v1h-2z"/>
+  <path fill="#ffe0b9" d="M7 17h3v2H9v1H8v-1H7zM18 17h1v2h-1z"/>
+  <path fill="#482632" d="M11 17h1v4h5v1h-6zM17 18h1v3h-1z"/>
+  <path fill="#e6b468" d="M12 18h2v2h-2zM14 20h2v1h-2zM10 19h1v1h-1z"/>
+  <path fill="#fff2dc" d="M12 18h1v1h-1z"/>
+  <!-- 청록색 스카프 -->
+  <path fill="#20202e" d="M4 15h3v-1h8v1h4v2h-2v2h-3v-1h-3v-1H7v1H4z"/>
+  <path fill="#24525d" d="M5 16h2v-1h5v1h6v1h-2v2h-1v-1h-3v-1H8v-1H7v1H5z"/>
+  <path fill="#58b2ae" d="M7 15h3v1H7zM10 16h3v1h-3zM14 17h2v1h-2z"/>
   <!-- 머리, 얼굴, 잔머리 -->
   <path fill="#30182b" d="M10 2h3V1h6v2h2v2h1v7h-1v2h-2v1h-2v1h-6v-1H9v-1H7v-3H6V6h1V4h3z"/>
   <path fill="#bd5c34" d="M10 3h3V2h5v1h2v2h1v7h-1v1H9v-1H7V7h1V5h2z"/>
