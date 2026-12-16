@@ -132,6 +132,8 @@ img.px { image-rendering: pixelated; }
 .portrait { display: block; object-fit: cover; object-position: 50% 20%; }
 .portrait.custom { object-position: center; }
 .chip-art, .thumb-art { width: 100%; height: 100%; }
+.chip-art.pixel-portrait { transform: scale(1.4); transform-origin: 50% 37%; }
+.thumb-art.pixel-portrait { transform: scale(1.2); transform-origin: 50% 37%; }
 .engineer { --accent: #ffb060; }
 .gunner { --accent: #edb4cd; }
 .alchemist { --accent: #84ebce; }
@@ -172,12 +174,20 @@ textarea { width: 100%; height: 90px; background: #110f1d; color: var(--text); b
 .art-cover { position: relative; width: 41%; max-width: 200px; flex-shrink: 0; border: 1px solid var(--accent);
   border-radius: 12px 2px; overflow: hidden; box-shadow: 0 3px 10px #100b18; }
 .art-cover .big { width: 100%; height: auto; aspect-ratio: 3/4; }
+.art-cover .big.pixel-portrait { aspect-ratio: 7/8; }
+.speaker.pixel-portrait { object-fit: contain; object-position: center bottom; align-self: flex-end; }
 .art-cover span, .art-view span { position: absolute; background: rgba(16,11,27,.88); color: var(--text);
   border: 1px solid var(--brass-d); border-radius: 18px; }
 .art-cover span { right: 6px; bottom: 6px; padding: 3px 8px; font-size: 11px; }
 #modal.center .art-sheet { background: transparent; border: none; padding: 0; width: auto; max-width: 96vw; max-height: 96vh; }
 .art-view { display: block; position: relative; }
 .full-art { width: auto; height: auto; max-width: 96vw; max-height: 96vh; object-fit: contain; }
+/* 112×128 도트를 화면에 맞춘다. 정수 배율을 지원하면 가능한 한 그 배율을 쓴다. */
+.full-art.pixel-portrait {
+  width: min(96vw, 84vh);
+  width: round(down, min(96vw, 84vh), 112px);
+  min-width: min(96vw, 84vh, 224px);
+}
 .art-view span { right: 8px; top: 8px; width: 36px; line-height: 34px; font-size: 24px; }
 @media (max-width: 380px) {
   .hero-detail { gap: 10px; flex-direction: column; }

@@ -36,6 +36,7 @@ function initUI() {
         let id = img.dataset.fallback;
         let url = SPR.portrait[id] || SPR.icon[id];
         delete img.dataset.fallback;
+        img.classList.remove("pixel-portrait");
         img.classList.add("px");
         img.src = url;
     }, true);
@@ -241,8 +242,8 @@ function heroImage(id, cls) {
     if (!ILLUST[id] && !HEROES[id].art) {
         return '<img class="portrait px ' + cls + '" alt="' + HEROES[id].name + '" src="' + SPR.portrait[id] + '">';
     }
-    const src = ILLUST[id] || "art/portraits/" + id + ".webp";
-    const style = ILLUST[id] ? " custom" : "";
+    const src = ILLUST[id] || "art/portraits/" + id + ".png";
+    const style = ILLUST[id] ? " custom" : " px pixel-portrait";
     return '<img class="portrait ' + cls + style + '" data-fallback="' + id +
            '" alt="' + HEROES[id].name + '" src="' + src + '">';
 }
