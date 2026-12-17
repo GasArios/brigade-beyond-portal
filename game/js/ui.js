@@ -454,7 +454,7 @@ function logTabHtml() {
     h += '<div class="sec">세이브 (' + what + ')</div><div class="hint">앱 안에 자동 저장돼요. 두 모드는 세이브가 따로예요. 폰을 바꾸거나 앱을 지우기 전에는 세이브 코드를 따로 보관하세요.</div>';
     h += '<div class="btnrow"><button class="wbtn" data-act="export">세이브 코드 만들기</button><button class="wbtn" data-act="import">세이브 코드 불러오기</button></div>';
     h += '<div class="btnrow"><button class="wbtn danger" data-act="reset">' + what + " 처음부터 다시</button></div>";
-    h += '<div class="hint">빌드 ' + (typeof BUILD_NUMBER != "undefined" ? BUILD_NUMBER : "-") + "</div>";
+    h += '<div class="hint">버전 ' + gameVersionText() + "</div>";
     return h;
 }
 function row(a, b) { return '<div class="row"><span>' + a + "</span><span>" + b + "</span></div>"; }

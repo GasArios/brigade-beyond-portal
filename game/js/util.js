@@ -3,6 +3,12 @@
 // ================================================================
 
 function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+// 화면에 보여 줄 버전 (예: v0.0.18). 로컬에서 열면 "로컬"
+function gameVersionText() {
+    if (typeof GAME_VERSION == "undefined" || GAME_VERSION == "로컬") return "로컬 실행";
+    return "v" + GAME_VERSION;
+}
 function rand(a, b) { return a + Math.random() * (b - a); }
 function randInt(a, b) { return Math.floor(rand(a, b + 1)); }
 

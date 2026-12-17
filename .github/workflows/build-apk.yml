@@ -32,9 +32,12 @@ jobs:
         with:
           gradle-version: '8.14.3'
 
-      - name: 빌드 번호 기록
+      # 버전 = VERSION 파일의 앞 두 자리 + 빌드 번호 (예: 0.0 + 17 → 0.0.17)
+      - name: 버전 기록
         run: |
-          printf '// 빌드 번호. GitHub에서 빌드할 때 자동으로 덮어쓴다.\nvar BUILD_NUMBER = %s;\n' "${{ github.run_number }}" > game/version.js
+          GAME_VERSION="$(tr -d ' \r\n' < VERSION).${{ github.run_number }}"
+          echo "GAME_VERSION=$GAME_VERSION" >> "$GITHUB_ENV"
+          printf '// 버전과 빌드 번호. GitHub에서 빌드할 때 자동으로 덮어쓴다.\nvar BUILD_NUMBER = %s;\nvar GAME_VERSION = "%s";\n' "${{ github.run_number }}" "$GAME_VERSION" > game/version.js
 
       - name: APK 빌드
         working-directory: android
@@ -44,10 +47,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="build-${{ github.run_number }}"
+          TAG="v${GAME_VERSION}"
           APK="brigade-${TAG}.apk"
           cp android/app/build/outputs/apk/debug/app-debug.apk "$APK"
           gh release create "$TAG" "$APK" \
-            --title "빌드 ${{ github.run_number }}" \
+            --title "${GAME_VERSION}" \
             --notes "$(git log -1 --pretty=%s)" \
             --latest

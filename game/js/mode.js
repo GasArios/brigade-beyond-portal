@@ -240,7 +240,7 @@ function showTitle() {
     h += '<button class="mode-card" data-act="m-inf"><b>무한 방어</b><span>끝없이 몰려오는 마물을 막으며 요새를 키운다. 꺼둔 동안에도 자원이 쌓인다.</span><em>' + infText + "</em></button>";
     h += '<button class="mode-card" data-act="m-camp"><b>작전 캠페인</b><span>정해진 라운드 안에 요새를 키워 작전을 완수한다. 여단의 이야기가 펼쳐진다.</span><em>' + campText + "</em></button>";
     h += "</div>";
-    h += '<div class="t-foot">두 모드는 세이브가 따로예요 · 빌드 ' + (typeof BUILD_NUMBER != "undefined" ? BUILD_NUMBER : "-") + "</div>";
+    h += '<div class="t-foot">두 모드는 세이브가 따로예요 · ' + gameVersionText() + "</div>";
     h += "</div>";
     screenEl().innerHTML = h;
     screenEl().classList.remove("hidden");

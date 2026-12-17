@@ -44,7 +44,7 @@
 ## 설치하기
 
 1. 폰에서 [최신 릴리스](https://github.com/GasArios/brigade-beyond-portal/releases/latest)를 연다
-2. `brigade-build-숫자.apk` 파일을 받는다
+2. `brigade-v0.0.숫자.apk` 파일을 받는다
 3. 받은 파일을 열어 설치한다. 처음 한 번은 '출처를 알 수 없는 앱 설치'를 허용해야 한다
 
 새 빌드는 기존 앱 위에 업데이트로 설치되고, 세이브 데이터는 그대로 남는다.

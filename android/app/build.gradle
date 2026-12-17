@@ -14,7 +14,7 @@ android {
         minSdk 26
         targetSdk 35
         versionCode buildNumber
-        versionName "0.0.${buildNumber}"
+        versionName (System.getenv('GAME_VERSION') ?: "0.0.${buildNumber}")
     }
 
     // 서명 키를 저장소에 고정해 둔다.
