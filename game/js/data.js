@@ -131,7 +131,8 @@ const HEROES = {
         effect: "사거리 안에서 가장 강한 적을 노려 방어를 무시하고 쏜다. 배치된 층의 포대 사거리 증가.",
         attack: { damage: 55, rate: 0.35, range: 340, kind: "snipe" },
         floorRange: 0.10, floorRangePerLv: 0.01,
-        colors: { hair: "#2f3a63", hairDark: "#1f2647", eye: "#5aa8e0", outfit: "#3e5d48", outfitDark: "#29402f", accent: "#e0aa4a", trim: "#6c9a72" }
+        colors: { hair: "#2f3a63", hairDark: "#1f2647", eye: "#5aa8e0", outfit: "#3e5d48", outfitDark: "#29402f", accent: "#e0aa4a", trim: "#6c9a72" },
+        art: true
     },
     warden: {
         name: "세레스 아르덴", role: "결계술사", unit: "왕립 마도원 파견",
