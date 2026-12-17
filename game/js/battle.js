@@ -19,6 +19,17 @@ let S = null;
 let B = null;
 
 const ENGAGE_X = 300;      // 이보다 멀리 있는 적은 빠르게 다가온다 (화면 폭과 상관없이 난이도 유지)
+const APPROACH_FAST = 3;   // 멀리 있는 적의 이동 배율
+const APPROACH_EASE = 80;  // ENGAGE_X 앞의 이 거리 동안 3배에서 1배로 서서히 줄인다
+
+// 멀리 있는 적의 이동 배율. ENGAGE_X 에 가까워질수록 1배로 매끄럽게 줄어든다.
+// (예전에는 3배에서 1배로 한 번에 떨어져서 중간에 갑자기 느려지는 것처럼 보였다)
+function approachMult(x) {
+    if (x <= ENGAGE_X) return 1;
+    let u = Math.min(1, (x - ENGAGE_X) / APPROACH_EASE);
+    let s = u * u * (3 - 2 * u);            // smoothstep: 양 끝에서 변화가 부드럽다
+    return 1 + (APPROACH_FAST - 1) * s;
+}
 const MAX_PARTICLES = 700;
 const LANE_HALF = 0.17;    // 마도 야포가 관통하는 줄의 폭 (깊이 기준, 앞뒤로)
 
@@ -29,8 +40,8 @@ function initBattle() {
         packZ: 0.5, packLeft: 0,
         projectiles: [], particles: [], lines: [], texts: [],
         fortHp: 1, fortMax: 1,
-        shake: 0, overdriveT: 0,
-        skillCd: { barrage: 0, overdrive: 0, repair: 0 },
+        shake: 0, overdriveT: 0, barrierT: 0,
+        skillCd: {}, skillCdMax: {}, snipeQueue: [],      // 영웅 스킬 재사용 시간, 관통 저격 남은 탄
         turretState: [], heroCd: {}, heroAtkAnim: {},
         boss: null, waveTime: 0, goldThisWave: 0, nextId: 1,
         level: 1, bossWave: false,          // 이번 웨이브의 난이도 단계와 보스 여부 (mode.js 가 정한다)
@@ -42,7 +53,11 @@ function initBattle() {
         B.turretState.push([]);
         for (let s = 0; s < SLOTS_PER_FLOOR; s++) B.turretState[f].push({ cd: rand(0, 0.5), angle: -0.2, recoil: 0, shots: 0 });
     }
-    for (let i = 0; i < HERO_ORDER.length; i++) { B.heroCd[HERO_ORDER[i]] = 0.5; B.heroAtkAnim[HERO_ORDER[i]] = 0; }
+    for (let i = 0; i < HERO_ORDER.length; i++) {
+        const id = HERO_ORDER[i];
+        B.heroCd[id] = 0.5; B.heroAtkAnim[id] = 0;
+        B.skillCd[id] = 0; B.skillCdMax[id] = SKILLS[id].cooldown;
+    }
     prepareWave();
 }
 
@@ -59,6 +74,8 @@ function prepareWave() {
     B.waveTime = 0;
     B.goldThisWave = 0;
     B.overdriveT = 0;
+    B.barrierT = 0;
+    B.snipeQueue = [];
     B.packLeft = 0;
     B.level = waveLevel();
     B.bossWave = isBossWave();
@@ -220,6 +237,7 @@ function updateBattle(dt) {
     computeBonuses();
     for (let k in B.skillCd) if (B.skillCd[k] > 0) B.skillCd[k] -= dt;
     if (B.overdriveT > 0) B.overdriveT -= dt;
+    if (B.barrierT > 0) B.barrierT -= dt;
     B.shake *= Math.pow(0.02, dt);
     for (let k in B.heroAtkAnim) if (B.heroAtkAnim[k] > 0) B.heroAtkAnim[k] -= dt;
 
@@ -235,6 +253,7 @@ function updateBattle(dt) {
         updateEnemies(dt);
         updateTurrets(dt);
         updateHeroes(dt);
+        updateSnipeQueue(dt);
         if (S.settings.autoSkill) autoSkills();
         if (B.fortHp <= 0) waveFailed();
         else if (B.spawnQueue.length == 0 && B.enemies.length == 0) waveCleared();
@@ -272,7 +291,7 @@ function updateSpawning(dt) {
 
 function updateEnemies(dt) {
     const w = B.level;
-    const guard = 1 - B.fortGuard;          // 결계: 요새가 받는 피해 감소
+    const guard = fortDamageMult();         // 세레스의 결계: 요새가 받는 피해 감소 (스킬 중에는 0)
     for (let i = 0; i < B.enemies.length; i++) {
         let e = B.enemies[i];
         if (e.flash > 0) e.flash -= dt;
@@ -282,14 +301,15 @@ function updateEnemies(dt) {
         if (e.def.regen) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * e.def.regen * dt);
 
         if (e.x > e.stopX) {
-            let sp = e.speed * slow * (e.x > ENGAGE_X ? 3 : 1);
+            let sp = e.speed * slow * approachMult(e.x);
             e.x -= sp * dt;
             if (e.x < e.stopX) e.x = e.stopX;
             e.anim += dt * (e.def.air ? 5 : sp / 7);
         } else {
             // 공격
             e.anim += dt * (e.def.air ? 5 : 2);
-            let dps = e.def.dps * waveDpsMult(w) * e.squad * e.dpsMult * guard;
+            let rawDps = e.def.dps * waveDpsMult(w) * e.squad * e.dpsMult;
+            let dps = rawDps * guard;
             if (e.def.ranged) {
                 e.atkT -= dt;
                 if (e.atkT <= 0) {
@@ -302,7 +322,7 @@ function updateEnemies(dt) {
                     let d = Math.hypot(tx - sx0, ty - c.y);
                     let sp = e.def.boss ? 130 : 160;
                     B.projectiles.push({ kind: "fireball", sx: sx0, sy: c.y, vx: (tx - sx0) / d * sp, vy: (ty - c.y) / d * sp,
-                                         tx: tx, dmg: dps * e.atkT, big: !!e.def.boss, life: 4 });
+                                         tx: tx, dmg: rawDps * e.atkT, big: !!e.def.boss, life: 4 });
                 }
             } else {
                 B.fortHp -= dps * dt;
@@ -628,7 +648,9 @@ function updateProjectiles(dt) {
             if (Math.random() < 0.8) addParticle(p.sx, p.sy, rand(-5, 5), rand(-5, 5), 0.25, "#ff7a3c", 1, 0, "spark", "#7a2a1a");
             if (p.sx <= p.tx || p.life <= 0) {
                 remove = true;
-                if (B.phase == "fight") B.fortHp -= p.dmg * (1 - B.fortGuard);
+                // 피해 감소는 맞는 순간에 한 번만 적용한다 (결계가 켜져 있으면 막힌다)
+                if (B.phase == "fight") B.fortHp -= p.dmg * fortDamageMult();
+                if (B.barrierT > 0) addParticle(p.sx, p.sy, 0, 0, 0.3, "#9cf5ea", 6, 0, "ring");
                 explosion(p.sx, p.sy, p.big ? 14 : 8, 0);
             }
         } else if (p.kind == "barrage") {
@@ -743,42 +765,108 @@ function waveFailed() {
     if (typeof onWaveFailed == "function") onWaveFailed(S.wave);
 }
 
-// ---------- 스킬 ----------
+// ---------- 영웅 스킬 ----------
+// 배치된 영웅만 쓸 수 있고, 자원 없이 재사용 시간만 있다.
+function fortDamageMult() {
+    return B.barrierT > 0 ? 0 : 1 - B.fortGuard;
+}
+
 function canUseSkill(id) {
-    return B.phase == "fight" && B.skillCd[id] <= 0 && S.ether >= SKILLS[id].ether;
+    return B.phase == "fight" && heroDeployed(id) && B.skillCd[id] <= 0;
+}
+
+// 영웅 SD 의 화면 위 손 높이 (스킬 이펙트 출발점)
+function heroCastPoint(id) {
+    let hs = S.heroes[id];
+    let p = heroPos(hs.floor, hs.slot);
+    return { x: p.x + 20, y: p.y - 12 };
 }
 
 function useSkill(id) {
     if (!canUseSkill(id)) return false;
     const K = SKILLS[id];
-    S.ether -= K.ether;
-    B.skillCd[id] = K.cooldown * (1 - B.skillCdr);
-    if (id == "barrage") {
+    B.skillCdMax[id] = K.cooldown * (1 - B.skillCdr);
+    B.skillCd[id] = B.skillCdMax[id];
+    B.heroAtkAnim[id] = 0.4;
+    let hp = heroCastPoint(id);
+
+    if (id == "engineer") {
+        B.fortHp = Math.min(B.fortMax, B.fortHp + B.fortMax * K.heal);
+        for (let k = 0; k < 24; k++) addParticle(FORT_X + rand(6, 60), VIEW.ground - rand(4, 14 + S.floors * 30), rand(-6, 6), rand(-20, -8), rand(0.5, 0.9), "#7fe6dc", 1, 0, "spark", "#e0fffb");
+    } else if (id == "gunner") {
         // 적이 많이 모인 곳(가로 위치와 깊이의 평균)에 포탄을 쏟아붓는다
-        let sx = 0, sz = 0, n = 0;
-        for (let i = 0; i < B.enemies.length; i++) { sx += B.enemies[i].x; sz += B.enemies[i].z; n++; }
-        let cx = n > 0 ? sx / n : FORT_RIGHT + 90, cz = n > 0 ? sz / n : 0.5;
-        let dmg = Math.max(25, totalTurretDps() * 0.9);
+        let c = enemyCluster();
+        let dmg = Math.max(25, totalTurretDps() * K.power);
         let maxX = Math.min(ENGAGE_X, VIEW.w) - 8;
-        for (let k = 0; k < 12; k++) {
-            let wx = clamp(cx + rand(-50, 50), FORT_RIGHT + 8, maxX);
-            let wz = clamp(cz + rand(-0.35, 0.35), 0.03, 0.97);
+        for (let k = 0; k < K.shells; k++) {
+            let wx = clamp(c.x + rand(-50, 50), FORT_RIGHT + 8, maxX);
+            let wz = clamp(c.z + rand(-0.35, 0.35), 0.03, 0.97);
             B.projectiles.push({ kind: "barrage", wx: wx, wz: wz, sx: projX(wx, wz), sy: -10, vy: 240, sty: projY(wz, 0),
                                  delay: k * 0.11 + rand(0, 0.08), dmg: dmg });
         }
-    } else if (id == "overdrive") {
+    } else if (id == "alchemist") {
+        // 무리 주변에 시약병을 흩뿌린다. 맞은 적은 느려진다.
+        let c = enemyCluster();
+        let dmg = Math.max(15, totalTurretDps() * K.power);
+        let maxX = Math.min(ENGAGE_X, VIEW.w) - 8;
+        for (let k = 0; k < K.flasks; k++) {
+            let wx = clamp(c.x + rand(-55, 55), FORT_RIGHT + 8, maxX);
+            let wz = clamp(c.z + rand(-0.4, 0.4), 0.03, 0.97);
+            launchArc("flask", hp.x, hp.y - 2, wx, wz, 0.6 + k * 0.07, dmg, K.splash, K.slow, 3);
+        }
+    } else if (id == "quartermaster") {
         B.overdriveT = K.duration;
-    } else if (id == "repair") {
-        B.fortHp = Math.min(B.fortMax, B.fortHp + B.fortMax * K.heal);
-        for (let k = 0; k < 24; k++) addParticle(FORT_X + rand(6, 60), VIEW.ground - rand(4, 14 + S.floors * 30), rand(-6, 6), rand(-20, -8), rand(0.5, 0.9), "#7fe6dc", 1, 0, "spark", "#e0fffb");
+    } else if (id == "marksman") {
+        // 0.3초 간격으로 그때그때 가장 강한 적을 쏜다
+        let dmg = Math.max(60, totalTurretDps() * K.power);
+        for (let k = 0; k < K.shots; k++) B.snipeQueue.push({ t: k * 0.3, dmg: dmg });
+    } else if (id == "warden") {
+        B.barrierT = K.duration;
+        for (let k = 0; k < 20; k++) addParticle(FORT_X + rand(0, 70), VIEW.ground - rand(4, 14 + S.floors * 30), 0, rand(-14, -6), rand(0.5, 0.9), "#9cf5ea", 1, 0, "spark", "#e0fffb");
     }
     return true;
 }
 
+// 적 무리의 중심 (없으면 요새 앞)
+function enemyCluster() {
+    let sx = 0, sz = 0, n = 0;
+    for (let i = 0; i < B.enemies.length; i++) { sx += B.enemies[i].x; sz += B.enemies[i].z; n++; }
+    if (n == 0) return { x: FORT_RIGHT + 90, z: 0.5 };
+    return { x: sx / n, z: sz / n };
+}
+
+// 관통 저격의 남은 탄을 차례로 쏜다
+function updateSnipeQueue(dt) {
+    if (B.snipeQueue.length == 0) return;
+    for (let i = B.snipeQueue.length - 1; i >= 0; i--) {
+        let q = B.snipeQueue[i];
+        q.t -= dt;
+        if (q.t > 0) continue;
+        B.snipeQueue.splice(i, 1);
+        let target = findStrongest(0, 0.5, 0, 1e9);
+        if (!target || !heroDeployed("marksman")) continue;
+        let hs = S.heroes.marksman;
+        let p = heroPos(hs.floor, hs.slot);
+        let mx = p.x + 1 + MARKSMAN_MUZZLE.x, my = p.y - 26 + MARKSMAN_MUZZLE.y;
+        let c = enemyCenter(target);
+        B.heroAtkAnim.marksman = 0.18;
+        addLine(mx, my, c.x, c.y, "#ffe08a", 0.18);
+        addLine(mx, my, c.x, c.y, "#ffffff", 0.08);
+        addParticle(mx, my, 0, 0, 0.1, "#fff3c4", 2, 0, "flash");
+        addParticle(c.x, c.y, 0, 0, 0.2, "#ffe08a", 7, 0, "ring");
+        dealDamage(target, q.dmg, true, true, "#ffe08a");
+    }
+}
+
+// "스킬 자동 사용"을 켜면 영웅마다 알맞은 때에 쓴다
 function autoSkills() {
     let ratio = B.fortHp / B.fortMax;
     let many = B.enemies.length;
-    if (ratio < 0.4 && canUseSkill("repair")) useSkill("repair");
-    if ((many >= 10 || B.boss) && canUseSkill("barrage")) useSkill("barrage");
-    if ((many >= 14 || B.boss) && canUseSkill("overdrive")) useSkill("overdrive");
+    let boss = !!B.boss;
+    if (ratio < 0.4 && canUseSkill("engineer")) useSkill("engineer");
+    if (ratio < 0.55 && many >= 6 && canUseSkill("warden")) useSkill("warden");
+    if ((many >= 10 || boss) && canUseSkill("gunner")) useSkill("gunner");
+    if ((many >= 8 || boss) && canUseSkill("alchemist")) useSkill("alchemist");
+    if ((many >= 14 || boss) && canUseSkill("quartermaster")) useSkill("quartermaster");
+    if ((boss || many >= 12) && canUseSkill("marksman")) useSkill("marksman");
 }

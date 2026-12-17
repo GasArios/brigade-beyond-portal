@@ -41,22 +41,15 @@ function initUI() {
         img.src = url;
     }, true);
 
-    // 스킬 버튼
-    let html = "";
-    for (let i = 0; i < SKILL_ORDER.length; i++) {
-        let id = SKILL_ORDER[i];
-        html += '<button class="skill" data-skill="' + id + '" aria-label="' + SKILLS[id].name + '">' +
-                '<img alt="" data-fallback="' + id + '" src="art/ui/' + id + '.svg"><span class="cdv"></span><span class="cost">' + SKILLS[id].ether + '</span></button>';
-    }
-    EL["skills"].innerHTML = html;
+    // 영웅 스킬 버튼 (배치가 바뀌면 updateHUD 에서 다시 만든다)
+    skillButtonsKey = "";
     EL["skills"].addEventListener("click", function (ev) {
         let b = ev.target.closest(".skill");
         if (!b) return;
         let id = b.getAttribute("data-skill");
-        if (useSkill(id)) banner(SKILLS[id].name, "teal", 900);
+        if (useSkill(id)) banner(heroShortName(id) + " · " + SKILLS[id].name, "teal", 900);
         else if (B.phase != "fight") toast("스킬은 전투 중에만 쓸 수 있어요");
         else if (B.skillCd[id] > 0) toast(SKILLS[id].name + " 재사용까지 " + Math.ceil(B.skillCd[id]) + "초");
-        else toast("에테르가 부족해요 (" + SKILLS[id].ether + " 필요)");
     });
 
     EL["btn-speed"].addEventListener("click", function () {
@@ -144,14 +137,72 @@ function updateHUD() {
     let showStart = (B.phase == "prep" && !S.settings.auto);
     if (showStart) EL["btn-start"].classList.remove("hidden"); else EL["btn-start"].classList.add("hidden");
 
+    updateSkillButtons();
+}
+
+// ---------- 영웅 스킬 버튼 ----------
+// 오른쪽 위에 배치된 영웅의 SD 흉상을 두 줄로 놓는다. 한 열이 한 층이다.
+// 쓰면 초상화가 까맣게 덮이고, 검은 막이 위로 걷히면서 밝아진다.
+let skillButtonsKey = "";
+const SKILL_BUST = { x: 3, y: 0, size: 20 };    // 26×26 SD 에서 잘라 쓰는 흉상 영역
+
+function heroShortName(id) { return HEROES[id].name.split(" ")[0]; }
+
+function deployedSkillHeroes() {
+    let list = [];
+    for (let i = 0; i < HERO_ORDER.length; i++) if (heroDeployed(HERO_ORDER[i])) list.push(HERO_ORDER[i]);
+    list.sort(function (a, b) {
+        let ha = S.heroes[a], hb = S.heroes[b];
+        return (ha.floor - hb.floor) || (ha.slot - hb.slot);
+    });
+    return list;
+}
+
+function buildSkillButtons(list) {
+    let html = "";
+    for (let i = 0; i < list.length; i++) {
+        let id = list[i];
+        html += '<button class="skill ' + id + '" data-skill="' + id + '" aria-label="' + heroShortName(id) + " " + SKILLS[id].name + '">' +
+                '<canvas width="' + SKILL_BUST.size + '" height="' + SKILL_BUST.size + '"></canvas><span class="cdv"></span></button>';
+    }
+    EL["skills"].innerHTML = html;
+}
+
+// SD 그림은 늦게 읽힐 수 있어서, 그려지기 전까지는 매번 다시 시도한다
+function paintSkillBust(btn, id) {
+    if (btn.dataset.painted) return;
+    let src = SPR.unit[id];
+    if (!src) return;
+    let cv = btn.querySelector("canvas");
+    let g = cv.getContext("2d");
+    g.imageSmoothingEnabled = false;
+    g.clearRect(0, 0, cv.width, cv.height);
+    g.drawImage(src, SKILL_BUST.x, SKILL_BUST.y, SKILL_BUST.size, SKILL_BUST.size, 0, 0, SKILL_BUST.size, SKILL_BUST.size);
+    btn.dataset.painted = "1";
+}
+
+function updateSkillButtons() {
+    let list = deployedSkillHeroes();
+    let key = list.join(",") + "|" + list.map(function (id) { return S.heroes[id].floor + "" + S.heroes[id].slot; }).join("");
+    if (key != skillButtonsKey) { skillButtonsKey = key; buildSkillButtons(list); }
+
     let btns = EL["skills"].children;
     for (let i = 0; i < btns.length; i++) {
-        let id = btns[i].getAttribute("data-skill");
+        let b = btns[i];
+        let id = b.getAttribute("data-skill");
+        paintSkillBust(b, id);
         let cd = Math.max(0, B.skillCd[id]);
-        btns[i].querySelector(".cdv").style.setProperty("--p", (cd / SKILLS[id].cooldown * 100).toFixed(1));
-        let ok = canUseSkill(id);
-        btns[i].classList.toggle("ready", ok);
-        btns[i].classList.toggle("off", S.ether < SKILLS[id].ether);
+        let p = B.skillCdMax[id] > 0 ? clamp(cd / B.skillCdMax[id], 0, 1) : 0;
+        b.querySelector(".cdv").style.height = (p * 100).toFixed(1) + "%";
+        // 걷힌 부분도 처음엔 어둡다가 다 차면 원래 밝기가 된다
+        b.querySelector("canvas").style.filter = p > 0 ? "brightness(" + (0.25 + 0.6 * (1 - p)).toFixed(2) + ")" : "";
+        let ready = canUseSkill(id);
+        if (p == 0 && b.dataset.cool == "1") {          // 막 다 찼을 때 한 번 반짝
+            b.classList.remove("flash"); void b.offsetWidth; b.classList.add("flash");
+        }
+        b.dataset.cool = p > 0 ? "1" : "0";
+        b.classList.toggle("ready", ready);
+        b.classList.toggle("cooling", p > 0);
     }
 }
 
@@ -609,7 +660,9 @@ function openHeroDetail(id) {
     h += '<h3><img class="insignia" alt="" src="art/ui/insignia.svg">' + H.name + '</h3>';
     h += row("직책", H.role) + row("소속", H.unit) + row("레벨", "Lv" + hs.lv) + row("배치", heroDeployed(id) ? heroPlaceText(hs) : "대기");
     h += '<p style="margin-top:8px">' + H.bio + "</p>";
-    h += '<p style="color:var(--teal);font-size:12px">' + heroEffectText(id) + "</p></div></div>";
+    h += '<p style="color:var(--teal);font-size:12px">' + heroEffectText(id) + "</p>";
+    const K = SKILLS[id];
+    h += '<p style="font-size:12px"><b style="color:var(--brass)">스킬 · ' + K.name + "</b> (재사용 " + K.cooldown + "초)<br>" + K.desc + "</p></div></div>";
     h += '<div class="btnrow">' + buyBtn("hup", id, "강화", heroUpgradeCost(hs.lv)) +
          '<button class="wbtn" data-act="illust" data-arg="' + id + '">일러스트 바꾸기</button>' +
          (ILLUST[id] ? '<button class="wbtn" data-act="illust-reset" data-arg="' + id + '">' + (H.art ? "기본 원화로" : "기본 그림으로") + "</button>" : "") +
@@ -732,14 +785,14 @@ function onWaveAdvance(w) {
         if (OP.id == "1-1" && w == 2) toast("금으로 개틀링을 강화해 보세요 (포대 탭)");
         if (OP.id == "1-1" && w == 4) toast("기지 탭에서 성벽과 증기 엔진도 키울 수 있어요");
         if (OP.id == "1-2" && w == 2 && S.turretLv.mortar == 0) toast("강철 20이면 연금 박격포를 해금할 수 있어요");
-        if (OP.boss && w == OP.rounds) toast("다음은 보스! 오른쪽 위 스킬 버튼을 아껴 두세요");
+        if (OP.boss && w == OP.rounds) toast("다음은 보스! 오른쪽 위 영웅 스킬을 아껴 두세요");
     } else {
         checkHeroJoins(false);
         if (w == FACILITIES.factory.unlockWave) toast("공장을 지을 수 있어요 (기지 탭)");
         if (w == 2) toast("금으로 개틀링을 강화해 보세요 (포대 탭)");
         if (w == 4 && S.turretLv.mortar == 0) toast("강철 20이면 연금 박격포를 해금할 수 있어요");
         if (w == 7) toast("기지 탭에서 성벽과 증기 엔진도 키울 수 있어요");
-        if (w == 9) toast("다음은 보스! 오른쪽 위 스킬 버튼을 아껴 두세요");
+        if (w == 9) toast("다음은 보스! 오른쪽 위 영웅 스킬을 아껴 두세요");
     }
     saveGame();
     refreshTab(true);

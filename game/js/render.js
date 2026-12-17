@@ -566,6 +566,9 @@ function drawScene(ctx, t) {
         }
     }
 
+    // 세레스의 수호 결계
+    if (B.barrierT > 0) drawBarrier(ctx, t);
+
     // 마물: 먼 것(깊이가 큰 것)부터 그린다
     let list = B.enemies.slice();
     list.sort(function (a, b) { return (b.z - a.z) || (a.alt - b.alt); });
@@ -588,6 +591,34 @@ function drawScene(ctx, t) {
             ctx.fillRect(w - 2, (y + 50) % h, 1 + (k % 2), 1);
         }
     }
+}
+
+// 수호 결계: 요새를 덮는 반원 돔을 도트로 찍는다. 끝나기 1초 전부터 깜빡인다.
+function drawBarrier(ctx, t) {
+    const bottom = VIEW.ground;
+    const top = fortTopY() - 6;
+    const cx = Math.floor((FORT_X + FORT_RIGHT + DEPTH_DX) / 2);
+    const rx = Math.floor((FORT_RIGHT + DEPTH_DX - FORT_X) / 2) + 10;
+    const ry = bottom - top;
+    if (B.barrierT < 1 && Math.floor(t * 10) % 2 == 0) return;
+    const n = Math.floor((rx + ry) * 2);
+    for (let k = 0; k <= n; k++) {
+        const a = Math.PI * k / n;
+        const x = Math.round(cx + rx * Math.cos(a));
+        const y = Math.round(bottom - ry * Math.sin(a));
+        // 테두리를 따라 밝은 점이 흘러간다
+        const lit = ((k + Math.floor(t * 30)) % 12) < 2;
+        ctx.fillStyle = lit ? "#e0fffb" : "#58f1d8";
+        ctx.fillRect(x, y, 1, 1);
+    }
+    // 안쪽은 아주 옅게 칠한다
+    ctx.save();
+    ctx.globalAlpha = 0.10 + 0.04 * Math.sin(t * 6);
+    ctx.fillStyle = "#58f1d8";
+    ctx.beginPath();
+    ctx.ellipse(cx, bottom, rx - 1, ry - 1, 0, Math.PI, 2 * Math.PI);
+    ctx.fill();
+    ctx.restore();
 }
 
 let clouds = null;

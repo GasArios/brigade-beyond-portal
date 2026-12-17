@@ -171,13 +171,22 @@ const FLOOR_COST = [null, null, { gold: 220, steel: 25 }, { gold: 2600, steel: 1
 const MAX_FLOORS = 3;
 const SLOTS_PER_FLOOR = 2;
 
-// ---------- 스킬 ----------
+// ---------- 영웅 스킬 ----------
+// 배치된 영웅만 쓸 수 있다. 자원은 들지 않고 재사용 시간(초)만 있다.
 const SKILLS = {
-    barrage:   { name: "포격 지원", ether: 20, cooldown: 25, desc: "전장에 포탄 12발을 쏟아붓는다." },
-    overdrive: { name: "과압 연사", ether: 15, cooldown: 30, duration: 8, desc: "8초 동안 모든 포대 연사 속도 2배." },
-    repair:    { name: "긴급 수리", ether: 25, cooldown: 40, heal: 0.35, desc: "요새 체력을 35% 회복한다." }
+    engineer:      { name: "긴급 수리",   cooldown: 50, heal: 0.35,
+                     desc: "요새 체력을 35% 회복한다." },
+    gunner:        { name: "포격 지원",   cooldown: 30, shells: 12, power: 0.9,
+                     desc: "적이 모인 곳에 포탄 12발을 쏟아붓는다." },
+    alchemist:     { name: "부식 시약",   cooldown: 35, flasks: 6, power: 0.6, splash: 34, slow: 0.5,
+                     desc: "시약병 6개를 넓게 던져 피해를 주고 적을 50% 느리게 한다." },
+    quartermaster: { name: "탄약 보급",   cooldown: 35, duration: 8,
+                     desc: "8초 동안 모든 포대의 연사 속도가 2배가 된다." },
+    marksman:      { name: "관통 저격",   cooldown: 35, shots: 3, power: 2.0,
+                     desc: "가장 강한 적을 세 번 연달아 저격한다. 방어 무시." },
+    warden:        { name: "수호 결계",   cooldown: 50, duration: 6,
+                     desc: "6초 동안 요새가 받는 피해를 모두 막는다." }
 };
-const SKILL_ORDER = ["barrage", "overdrive", "repair"];
 
 // ---------- 무한 방어 초반 보급 ----------
 // 15웨이브까지는 본국 보급으로 웨이브 클리어 보상이 늘어난다
