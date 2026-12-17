@@ -547,9 +547,13 @@ function updateHeroes(dt) {
             addParticle(hx + 2, hy, 0, 0, 0.06, "#fff3c4", 2, 0, "flash");
             dealDamage(target, dmg, true, true, "#ffffff");
         } else if (A.kind == "snipe") {
-            addLine(hx, hy, c.x, c.y, "#9fe0ff", 0.12);
-            addLine(hx, hy, c.x, c.y, "#ffffff", 0.05);
-            addParticle(hx + 3, hy, 0, 0, 0.08, "#e0fffb", 3, 0, "flash");
+            // 사격 시 SD가 오른쪽으로 한 칸 이동한다. 표적 탐색 좌표는 그대로 둔다.
+            const rifle = id == "marksman" && !!SPR.unit[id];
+            const mx = rifle ? p.x + 1 + MARKSMAN_MUZZLE.x : hx;
+            const my = rifle ? p.y - 26 + MARKSMAN_MUZZLE.y : hy;
+            addLine(mx, my, c.x, c.y, "#9fe0ff", 0.12);
+            addLine(mx, my, c.x, c.y, "#ffffff", 0.05);
+            addParticle(rifle ? mx : hx + 3, my, 0, 0, 0.08, "#e0fffb", rifle ? 1 : 3, 0, "flash");
             addParticle(c.x, c.y, 0, 0, 0.12, "#9fe0ff", 4, 0, "ring");
             dealDamage(target, dmg, true, true, "#9fe0ff");
         } else if (A.kind == "orb") {

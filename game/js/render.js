@@ -733,6 +733,35 @@ function drawFortressLive(ctx, t) {
     drawFortressCracks(ctx);
 }
 
+// 26×26 SD 안의 발사 위치. 대기 중에는 총구와 개머리판을 조금 내린다.
+const MARKSMAN_MUZZLE = { x: 25, y: 17 };
+function drawMarksmanRifle(dot, atk) {
+    const barrel = MARKSMAN_MUZZLE.y + (atk ? 0 : 1);
+    const stock = atk ? barrel : barrel + 1;
+    const ink = "#251829";
+    // 나무 개머리판과 강철 총열
+    dot(7, stock - 1, 6, 4, ink);
+    dot(11, barrel - 1, 14, 3, ink);
+    dot(8, stock, 4, 2, "#91452f");
+    dot(8, stock, 4, 1, "#d78043");
+    dot(10, stock + 1, 2, 1, "#ffe4c7");
+    dot(15, barrel, 8, 1, "#c3cddd");
+    dot(12, barrel, 2, 1, "#bc783d");
+    dot(14, barrel, 1, 1, "#ffda7a");
+    dot(12, barrel + 1, 2, 1, "#874537");
+    dot(15, barrel + 1, 5, 1, "#975131");
+    dot(17, barrel + 1, 2, 1, "#ffe4c7");
+    dot(23, barrel - 1, 2, 3, "#54475b");
+    dot(23, barrel - 1, 1, 2, "#efb768");
+    // 황동 테의 조준경
+    dot(11, barrel - 2, 7, 2, ink);
+    dot(12, barrel - 2, 3, 1, "#9298af");
+    dot(11, barrel - 2, 1, 1, "#f4b767");
+    dot(15, barrel - 2, 2, 2, "#a4653b");
+    dot(16, barrel - 2, 1, 1, "#ffda7a");
+    if (atk) dot(MARKSMAN_MUZZLE.x, barrel - 1, 1, 3, "#fff3c4");
+}
+
 // 26도트 발코니 중앙에 정렬한다. 도구와 시전 효과만 움직여 원본의 도트 선을 유지한다.
 function drawHero(ctx, id, i, t) {
     if (!heroDeployed(id)) return;
@@ -776,17 +805,7 @@ function drawHero(ctx, id, i, t) {
         dot(23, (atk ? 15 : 17) + (glow ? 0 : 1), 2, 2, "#ffb55b");
         if (atk) dot(16, 3, 1, 2, "#fffde8");
     } else if (id == "marksman") {
-        // 조준경 달린 장총: 평소엔 비스듬히, 쏠 때는 수평
-        if (atk) {
-            dot(12, 17, 4, 2, "#5a3a24");
-            dot(16, 17, 9, 1, "#a8b0bc");
-            dot(17, 16, 3, 1, "#e0aa4a");
-            dot(25, 16, 1, 3, "#fff3c4");
-        } else {
-            dot(13, 19, 3, 2, "#5a3a24");
-            dot(16, 18, 2, 1, "#a8b0bc"); dot(18, 17, 2, 1, "#a8b0bc"); dot(20, 16, 2, 1, "#a8b0bc");
-            dot(17, 17, 2, 1, "#e0aa4a");
-        }
+        drawMarksmanRifle(dot, atk);
     } else if (id == "warden") {
         // 결정 지팡이: 쏠 때 결정이 밝게 빛난다
         dot(24, 9, 1, 14, "#c9a227");
