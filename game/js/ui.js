@@ -168,17 +168,16 @@ function buildSkillButtons(list) {
     EL["skills"].innerHTML = html;
 }
 
-// SD 그림은 늦게 읽힐 수 있어서, 그려지기 전까지는 매번 다시 시도한다
+// 로딩 중의 대체 도트가 실제 SD로 바뀌면 버튼도 한 번 다시 그린다.
 function paintSkillBust(btn, id) {
-    if (btn.dataset.painted) return;
     let src = SPR.unit[id];
-    if (!src) return;
+    if (!src || btn.bustSource === src) return;
     let cv = btn.querySelector("canvas");
     let g = cv.getContext("2d");
     g.imageSmoothingEnabled = false;
     g.clearRect(0, 0, cv.width, cv.height);
     g.drawImage(src, SKILL_BUST.x, SKILL_BUST.y, SKILL_BUST.size, SKILL_BUST.size, 0, 0, SKILL_BUST.size, SKILL_BUST.size);
-    btn.dataset.painted = "1";
+    btn.bustSource = src;
 }
 
 function updateSkillButtons() {

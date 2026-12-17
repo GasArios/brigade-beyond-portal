@@ -1,7 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 26 26" shape-rendering="crispEdges">
   <title>루미에 엘</title>
+  <desc>연금술사 루미에. 유리 플라스크에 형광 연두색 독약을 담아 던진다.</desc>
   <!-- 보랏빛 소매와 앞치마 -->
-  <path fill="#211d2a" d="M8 14h10v2h2v5h-1v4h-5v-2h-1v2H8v-3H6v-5h2z"/>
+  <path fill="#211d2a" d="M8 14h10v2h1v9h-5v-2h-1v2H8v-3H6v-5h2z"/>
   <path fill="#a56383" d="M8 16h10v2h1v2h-1v2H8v-2H7v-2h1z"/>
   <path fill="#602f4d" d="M10 16h2v2h5v-2h1v5H9v-1h2v-2h-1zM7 20h3v1H7z"/>
   <path fill="#e0a1b5" d="M8 17h2v1H9v1H7v-1h1zM13 17h3v1h-3zM18 18h1v2h-1zM14 16h2v1h-2z"/>
@@ -9,7 +10,7 @@
   <path fill="#eabb70" d="M11 17h2v2h-2zM13 20h3v1h-3zM9 23h2v1H9zM16 23h2v1h-2z"/>
   <path fill="#fff1c1" d="M11 17h1v1h-1z"/>
   <!-- 올리브색 단발 -->
-  <path fill="#201931" d="M4 9h1V6h1V5h1V4h1V3h2V2h2V1h6v1h2v1h1v2h1v4h1v4h-1v2h-2v1h-5v1h-4v-1H9v1H6v-1H4v-2H3v-2h1z"/>
+  <path fill="#201931" d="M4 9h1V6h1V5h1V4h1V3h2V2h2V1h6v1h2v1h1v2h1v4h1v4h-1v1h-3v2h-4v1h-4v-1H9v1H6v-1H4v-2H3v-2h1z"/>
   <path fill="#46514b" d="M5 9h1V6h1V5h1V4h1V3h3V2h6v1h2v2h1v4h1v4h-1v1h-2v1H9v-1H8v2H6v-1H5v-2H4v-1h1z"/>
   <path fill="#828b70" d="M5 10h1V8h1V6h1V5h1V4h2V3h2V2h5v1h2v3h1v3h-2v3H9v-1H8v2H7v-2H6v2H5zM6 14h1v1H6z"/>
   <path fill="#bbc19c" d="M7 8V6h1V5h1V4h3v1h-2v1H9v1H8v1zM13 3h4v1h1v1h-3V4h-2z"/>
@@ -29,4 +30,21 @@
   <path fill="#ffe395" d="M6 7h1v1H6zM8 8h2v1H8z"/>
   <path fill="#68d4c2" d="M6 10h2v2H6z"/>
   <path fill="#e9fff0" d="M6 10h1v1H6z"/>
+  <!-- 오른손과 플라스크 -->
+  <path fill="#975779" d="M17 17h1v1H17zM17 19h1v1H17z"/>
+  <path fill="#26182f" d="M21 14h3v1H21zM21 15h1v1H21zM23 15h1v1H23zM20 16h1v1H20zM24 16h1v1H24zM19 17h1v4H19zM25 17h1v4H25zM18 21h1v2H18zM20 21h5v1H20z"/>
+  <path fill="#f5b450" d="M22 15h1v1H22z"/>
+  <path fill="#49274a" d="M18 16h1v1H18z"/>
+  <path fill="#f3fcff" d="M21 16h1v1H21zM20 17h1v2H20z"/>
+  <path fill="#cbd6e3" d="M22 16h1v1H22z"/>
+  <path fill="#79c6c6" d="M23 16h1v1H23zM21 17h1v1H21zM24 17h1v1H24zM20 19h1v1H20z"/>
+  <path fill="#e0a1b5" d="M18 17h1v1H18zM17 18h1v1H17z"/>
+  <path fill="#caffeb" d="M22 17h1v1H22z"/>
+  <path fill="#1c9d9c" d="M23 17h1v1H23zM20 20h1v1H20z"/>
+  <path fill="#ffe5c6" d="M18 18h1v2H18z"/>
+  <path fill="#eeff96" d="M21 18h2v1H21z"/>
+  <path fill="#8df764" d="M23 18h1v2H23zM21 19h2v1H21z"/>
+  <path fill="#33b55e" d="M24 18h1v2H24zM21 20h3v1H21z"/>
+  <path fill="#ecad83" d="M17 20h2v1H17z"/>
+  <path fill="#18775f" d="M24 20h1v1H24z"/>
 </svg>

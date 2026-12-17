@@ -547,6 +547,9 @@ function drawScene(ctx, t) {
         drawFortressLive(ctx, t);
     }
 
+    // 왼쪽 칸에서 날아오는 발사선이 옆 영웅의 얼굴을 덮지 않게 한다.
+    drawLines(ctx, true);
+    drawProjectiles(ctx, t, true);
     // 영웅 (앞면 발코니)
     for (let i = 0; i < HERO_ORDER.length; i++) drawHero(ctx, HERO_ORDER[i], i, t);
 
@@ -764,41 +767,6 @@ function drawFortressLive(ctx, t) {
     drawFortressCracks(ctx);
 }
 
-// 26×26 SD 안에서 공격이 나가는 손 위치 (GPT 원본 그림 기준)
-const HERO_HAND = {
-    warden: { x: 25, y: 18 },         // 오른쪽으로 뻗은 손끝 바로 바깥
-    quartermaster: { x: 21, y: 18 }   // 장부를 든 오른손 옆
-};
-
-// 26×26 SD 안의 발사 위치. 대기 중에는 총구와 개머리판을 조금 내린다.
-const MARKSMAN_MUZZLE = { x: 25, y: 17 };
-function drawMarksmanRifle(dot, atk) {
-    const barrel = MARKSMAN_MUZZLE.y + (atk ? 0 : 1);
-    const stock = atk ? barrel : barrel + 1;
-    const ink = "#251829";
-    // 나무 개머리판과 강철 총열
-    dot(7, stock - 1, 6, 4, ink);
-    dot(11, barrel - 1, 14, 3, ink);
-    dot(8, stock, 4, 2, "#91452f");
-    dot(8, stock, 4, 1, "#d78043");
-    dot(10, stock + 1, 2, 1, "#ffe4c7");
-    dot(15, barrel, 8, 1, "#c3cddd");
-    dot(12, barrel, 2, 1, "#bc783d");
-    dot(14, barrel, 1, 1, "#ffda7a");
-    dot(12, barrel + 1, 2, 1, "#874537");
-    dot(15, barrel + 1, 5, 1, "#975131");
-    dot(17, barrel + 1, 2, 1, "#ffe4c7");
-    dot(23, barrel - 1, 2, 3, "#54475b");
-    dot(23, barrel - 1, 1, 2, "#efb768");
-    // 황동 테의 조준경
-    dot(11, barrel - 2, 7, 2, ink);
-    dot(12, barrel - 2, 3, 1, "#9298af");
-    dot(11, barrel - 2, 1, 1, "#f4b767");
-    dot(15, barrel - 2, 2, 2, "#a4653b");
-    dot(16, barrel - 2, 1, 1, "#ffda7a");
-    if (atk) dot(MARKSMAN_MUZZLE.x, barrel - 1, 1, 3, "#fff3c4");
-}
-
 // 26도트 발코니 중앙에 정렬한다. 도구와 시전 효과만 움직여 원본의 도트 선을 유지한다.
 function drawHero(ctx, id, i, t) {
     if (!heroDeployed(id)) return;
@@ -806,12 +774,7 @@ function drawHero(ctx, id, i, t) {
     let p = heroPos(hs.floor, hs.slot);
     let atk = B.heroAtkAnim[id] > 0;
     let bob = Math.floor(t * 2 + i) % 2;
-    let unit = SPR.unit[id];
-    if (!unit) {
-        let fr = SPR.hero[id][atk ? 1 : 0];
-        ctx.drawImage(fr.img, p.x + 5, p.y - fr.h + bob);
-        return;
-    }
+    const unit = atk ? SPR.attackUnit[id] : SPR.unit[id];
     const x = p.x + (atk ? 1 : 0), y = p.y - 26 + (atk ? 0 : bob);
     ctx.drawImage(unit, x, y);
     function dot(dx, dy, w, h, color) {
@@ -819,53 +782,38 @@ function drawHero(ctx, id, i, t) {
         ctx.fillRect(x + dx, y + dy, w, h);
     }
     const glow = Math.floor(t * 4) % 2 == 0;
+    if (id == "engineer" && glow) dot(14, 5, 1, 1, "#ffffff");
+    if (id == "alchemist" && !atk) {
+        dot(24, glow ? 11 : 12, 1, 1, "#caff85");
+        if (glow) dot(22, 13, 1, 1, "#7cf0a4");
+    }
+    if (!atk || !HERO_SHOT_ORIGIN[id]) return;
+    const { x: hx, y: hy } = HERO_SHOT_ORIGIN[id];
     if (id == "engineer") {
-        dot(19, 17, 2, 4, "#593343");
-        dot(20, atk ? 16 : 18, 2, 2, "#f2b14e");
-        if (atk) {
-            dot(21, 15, 3, 2, "#70ceb8");
-            dot(23, 13, 1, 6, "#fff8bc");
-            dot(21, 15, 5, 1, "#fff8bc");
-        } else {
-            dot(21, 17, 1, 4, "#a4a6c5");
-            dot(20, 20, 3, 1, "#d8d8ea");
-            dot(20, 21, 1, 1, "#dadcf1");
-            dot(22, 21, 1, 1, "#dadcf1");
+        dot(hx - 2, hy, 5, 1, "#7cf0df");
+        dot(hx, hy - 2, 1, 5, "#fff8bc");
+        dot(hx - 1, hy, 3, 1, "#fff8bc");
+    } else if (id == "gunner" || id == "quartermaster") {
+        dot(hx, hy - 1, 1, 3, "#fff3c4");
+        dot(hx + 1, hy, 1, 1, "#ffe9a8");
+        if (id == "gunner") {
+            dot(hx, hy - 2, 1, 1, "#ff914d");
+            dot(hx, hy + 2, 1, 1, "#ff914d");
         }
-        if (glow) dot(14, 5, 1, 1, "#ffffff");
-    } else if (id == "gunner") {
-        // 지휘관 채색과 같은 진홍색 명령 깃발
-        dot(19, atk ? 15 : 17, 1, 6, "#dda758");
-        dot(19, atk ? 14 : 16, 1, 1, "#fff1bc");
-        dot(20, atk ? 15 : 17, 4, 3, "#a02c52");
-        dot(20, atk ? 15 : 17, 4, 1, "#fe6772");
-        dot(23, (atk ? 15 : 17) + (glow ? 0 : 1), 2, 2, "#ffb55b");
-        if (atk) dot(16, 3, 1, 2, "#fffde8");
-    } else if (id == "marksman") {
-        drawMarksmanRifle(dot, atk);
     } else if (id == "warden") {
-        // 소품은 SD 그림에 있다. 쏠 때 뻗은 손끝에 결계 빛만 더한다.
-        if (atk) {
-            const hx = HERO_HAND.warden.x, hy = HERO_HAND.warden.y;
-            dot(hx, hy, 1, 1, "#e0fffb");
-            dot(hx - 1, hy, 1, 1, "#58f1d8"); dot(hx + 1, hy, 1, 1, "#58f1d8");
-            dot(hx, hy - 1, 1, 1, "#58f1d8"); dot(hx, hy + 1, 1, 1, "#58f1d8");
-        }
-    } else if (id == "quartermaster") {
-        // 장부는 SD 그림에 있다. 쏠 때 손 옆에 총구 섬광만 더한다.
-        if (atk) {
-            const hx = HERO_HAND.quartermaster.x, hy = HERO_HAND.quartermaster.y;
-            dot(hx, hy - 1, 1, 3, "#fff3c4");
-            dot(hx + 1, hy, 1, 1, "#ffe9a8");
-        }
-    } else {
-        let dy = atk ? -4 : 0;
-        dot(20, 16 + dy, 2, 2, "#ffe3a6");
-        dot(19, 18 + dy, 4, 3, "#ccfff5");
-        dot(20, 19 + dy, 3, 2, "#23c897");
-        dot(20, 20 + dy, 2, 1, "#72ffd4");
-        dot(22, (glow ? 13 : 14) + dy, 1, 1, "#cbffa0");
-        if (atk) dot(24, 13, 1, 2, "#78ffe5");
+        dot(hx - 2, hy, 5, 1, "#58f1d8");
+        dot(hx, hy - 2, 1, 5, "#58f1d8");
+        dot(hx - 1, hy, 3, 1, "#e0fffb");
+        dot(hx, hy - 1, 1, 3, "#e0fffb");
+    } else if (id == "alchemist") {
+        // 투척 순간에 보이는 빈손
+        dot(18, 17, 4, 4, "#211d2a");
+        dot(21, 16, 3, 3, "#211d2a");
+        dot(18, 18, 2, 2, "#a56383");
+        dot(19, 18, 1, 2, "#eabb70");
+        dot(20, 18, 2, 1, "#ffe4c7");
+        dot(20, 19, 1, 1, "#f0a58d");
+        dot(21, 17, 2, 1, "#ffe4c7");
     }
 }
 
@@ -907,9 +855,13 @@ function drawEnemy(ctx, e, t) {
     }
 }
 
-function drawProjectiles(ctx, t) {
+function drawProjectiles(ctx, t, behindHeroes = false) {
     for (let i = 0; i < B.projectiles.length; i++) {
         let p = B.projectiles[i];
+        // 던진 병이 발코니를 벗어날 때까지 옆 영웅의 뒤로 보낸다.
+        const behind = p.kind == "flask" &&
+            p.sx + FLASK_FRAME.x - HERO_SHOT_ORIGIN.alchemist.x < FORT_X + HERO_X[1] + 27;
+        if (behind !== behindHeroes) continue;
         if (p.kind == "barrage" && p.delay > 0) continue;
         let x = Math.round(p.sx), y = Math.round(p.sy);
         if (p.kind == "mortar") {
@@ -919,8 +871,9 @@ function drawProjectiles(ctx, t) {
             ctx.fillStyle = "#4fd1c5"; ctx.fillRect(x - 6, y, 6, 1);
             ctx.fillStyle = "#e0fffb"; ctx.fillRect(x - 1, y - 1, 3, 3);
         } else if (p.kind == "flask") {
-            ctx.fillStyle = "#7bd389"; ctx.fillRect(x - 1, y, 3, 2);
-            ctx.fillStyle = "#e8e8e8"; ctx.fillRect(x, y - 1, 1, 1);
+            const f = FLASK_FRAME, origin = HERO_SHOT_ORIGIN.alchemist;
+            ctx.drawImage(SPR.unit.alchemist, f.x, f.y, f.w, f.h,
+                x + f.x - origin.x, y + f.y - origin.y, f.w, f.h);
         } else if (p.kind == "fireball") {
             let big = p.big ? 2 : 1;
             ctx.fillStyle = "#c0392b"; ctx.fillRect(x - big, y - big, 2 * big + 1, 2 * big + 1);
@@ -934,9 +887,10 @@ function drawProjectiles(ctx, t) {
     }
 }
 
-function drawLines(ctx) {
+function drawLines(ctx, behindHeroes = false) {
     for (let i = 0; i < B.lines.length; i++) {
         let L = B.lines[i];
+        if (L.behindHeroes !== behindHeroes) continue;
         ctx.fillStyle = L.color;
         if (L.jag) {
             // 번개: 들쭉날쭉한 선

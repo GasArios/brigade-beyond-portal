@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 26 26" shape-rendering="crispEdges">
   <title>엘라 브라스웰</title>
+  <desc>마도기술자 엘라. 황동 손잡이와 청록색 축전부가 달린 대형 스패너를 든다.</desc>
   <!-- 높이 묶은 구릿빛 머리 -->
   <path fill="#271528" d="M4 3h4v2h3v9H7v4H4v-2H2v-3H1V6h1V4h2z"/>
   <path fill="#964733" d="M4 4h3v2h2v4H7v5H5v1H4v-3H2V6h2z"/>
@@ -36,4 +37,24 @@
   <path fill="#26424c" d="M11 5h4v2h-4zM18 4h3v2h-3z"/>
   <path fill="#6eabb1" d="M11 6h3v1h-3zM18 5h2v1h-2z"/>
   <path fill="#f8ffff" d="M12 5h1v1h-1zM19 4h1v1h-1z"/>
+  <!-- 마력 렌치와 작업 장갑 -->
+  <path fill="#462336" d="M19 17h1v1H19zM18 18h1v1H18z"/>
+  <path fill="#636483" d="M20 14h1v1H20zM24 16h1v1H24zM21 17h2v1H21z"/>
+  <path fill="#694037" d="M18 17h1v1H18zM19 18h1v1H19zM14 21h1v1H14z"/>
+  <path fill="#26182f" d="M22 10h2v1H22zM21 11h1v1H21zM24 11h1v1H24zM20 12h1v2H20zM23 12h1v3H23zM19 14h1v1H19zM25 14h1v3H25zM18 15h1v1H18zM17 16h1v1H17zM16 17h1v1H16zM23 17h2v1H23zM15 18h1v1H15zM20 18h3v1H20zM14 19h1v1H14zM18 19h2v1H18zM13 20h1v1H13zM17 20h1v1H17zM12 21h1v1H12zM15 21h2v1H15zM13 22h2v1H13z"/>
+  <path fill="#f3fcff" d="M22 11h2v1H22zM24 15h1v1H24z"/>
+  <path fill="#cbd6e3" d="M21 12h2v1H21zM21 13h1v2H21zM22 14h1v1H22zM23 15h1v1H23zM22 16h1v1H22z"/>
+  <path fill="#42405b" d="M22 13h1v1H22zM20 17h1v1H20z"/>
+  <path fill="#929cb4" d="M24 14h1v1H24zM23 16h1v1H23z"/>
+  <path fill="#ffdb7e" d="M19 15h1v1H19zM13 21h1v1H13z"/>
+  <path fill="#f5b450" d="M20 15h1v2H20zM17 17h1v1H17z"/>
+  <path fill="#caffeb" d="M21 15h1v1H21z"/>
+  <path fill="#62e5cf" d="M22 15h1v1H22z"/>
+  <path fill="#d98545" d="M18 16h1v1H18zM14 20h1v1H14z"/>
+  <path fill="#fff5c7" d="M19 16h1v1H19z"/>
+  <path fill="#1c9d9c" d="M21 16h1v1H21z"/>
+  <path fill="#ffe5c6" d="M16 18h2v1H16zM16 19h1v1H16z"/>
+  <path fill="#fff1df" d="M15 19h1v1H15z"/>
+  <path fill="#ecad83" d="M17 19h1v1H17zM16 20h1v1H16z"/>
+  <path fill="#9e563c" d="M15 20h1v1H15z"/>
 </svg>
