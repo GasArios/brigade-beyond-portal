@@ -559,40 +559,34 @@ function updateHeroes(dt) {
         B.heroAtkAnim[id] = 0.18;
         let dmg = A.damage * heroAttackMult(hs.lv) * Math.pow(waveHpMult(Math.max(1, B.level - 2)), 0.5);
         let c = enemyCenter(target);
+        // 사거리와 표적 판정은 위의 기존 좌표를 유지하고, 그림만 공격 자세에 맞춘다.
+        const { x: ox, y: oy } = heroCastPoint(id, p);
+        const behindHeroes = hs.slot === 0;
         if (A.kind == "bolt") {
-            addLine(hx, hy, c.x, c.y, "#ffd27a", 0.06);
+            addLine(ox, oy, c.x, c.y, "#ffd27a", 0.06, false, behindHeroes);
             dealDamage(target, dmg, false, false);
         } else if (A.kind == "rifle") {
-            addLine(hx, hy, c.x, c.y, "#ffffff", 0.07);
-            addParticle(hx + 2, hy, 0, 0, 0.06, "#fff3c4", 2, 0, "flash");
+            addLine(ox, oy, c.x, c.y, "#ffffff", 0.07, false, behindHeroes);
+            addParticle(ox, oy, 0, 0, 0.06, "#fff3c4", 1, 0, "flash");
             dealDamage(target, dmg, true, true, "#ffffff");
         } else if (A.kind == "snipe") {
-            // 사격 시 SD가 오른쪽으로 한 칸 이동한다. 표적 탐색 좌표는 그대로 둔다.
-            const rifle = id == "marksman" && !!SPR.unit[id];
-            const mx = rifle ? p.x + 1 + MARKSMAN_MUZZLE.x : hx;
-            const my = rifle ? p.y - 26 + MARKSMAN_MUZZLE.y : hy;
-            addLine(mx, my, c.x, c.y, "#9fe0ff", 0.12);
-            addLine(mx, my, c.x, c.y, "#ffffff", 0.05);
-            addParticle(rifle ? mx : hx + 3, my, 0, 0, 0.08, "#e0fffb", rifle ? 1 : 3, 0, "flash");
+            addLine(ox, oy, c.x, c.y, "#9fe0ff", 0.12, false, behindHeroes);
+            addLine(ox, oy, c.x, c.y, "#ffffff", 0.05, false, behindHeroes);
+            addParticle(ox, oy, 0, 0, 0.08, "#e0fffb", 1, 0, "flash");
             addParticle(c.x, c.y, 0, 0, 0.12, "#9fe0ff", 4, 0, "ring");
             dealDamage(target, dmg, true, true, "#9fe0ff");
         } else if (A.kind == "orb") {
-            // SD 그림이 있으면 뻗은 손끝에서 나간다 (사격 중 SD는 오른쪽으로 한 칸)
-            let ox = hx, oy = hy;
-            if (HERO_HAND[id] && SPR.unit[id]) { ox = p.x + 1 + HERO_HAND[id].x; oy = p.y - 26 + HERO_HAND[id].y; }
-            addLine(ox, oy, c.x, c.y, "#58f1d8", 0.1, true);
+            addLine(ox, oy, c.x, c.y, "#58f1d8", 0.1, true, behindHeroes);
             addParticle(c.x, c.y, 0, 0, 0.25, "#9cc4ff", 5, 0, "ring");
             dealDamage(target, dmg, true, false);
         } else if (A.kind == "pistol") {
-            let ox = hx, oy = hy;
-            if (HERO_HAND[id] && SPR.unit[id]) { ox = p.x + 1 + HERO_HAND[id].x; oy = p.y - 26 + HERO_HAND[id].y; }
-            addLine(ox, oy, c.x, c.y, "#ffe9a8", 0.05);
-            addParticle(ox + 1, oy, 0, 0, 0.05, "#fff3c4", 1, 0, "flash");
+            addLine(ox, oy, c.x, c.y, "#ffe9a8", 0.05, false, behindHeroes);
+            addParticle(ox, oy, 0, 0, 0.05, "#fff3c4", 1, 0, "flash");
             dealDamage(target, dmg, false, false);
         } else if (A.kind == "flask") {
             let lead = target.def.air ? 0 : target.speed * 0.8;
             let alt = target.def.air ? target.alt + target.h / 2 : 3;
-            launchArc("flask", hx, hy - 2, target.x + target.w / 2 - lead, target.z, 0.8, dmg, A.splash, A.slow, alt);
+            launchArc("flask", ox, oy, target.x + target.w / 2 - lead, target.z, 0.8, dmg, A.splash, A.slow, alt);
         }
     }
 }
@@ -675,8 +669,8 @@ function addParticle(x, y, vx, vy, life, color, size, grav, kind, color2, floorY
     B.particles.push({ x: x, y: y, vx: vx, vy: vy, life: life, max: life, color: color, size: size, grav: grav || 0,
                        kind: kind || "spark", color2: color2, floorY: floorY });
 }
-function addLine(x0, y0, x1, y1, color, life, jag) {
-    let L = { x0: x0, y0: y0, x1: x1, y1: y1, color: color, life: life };
+function addLine(x0, y0, x1, y1, color, life, jag, behindHeroes = false) {
+    let L = { x0: x0, y0: y0, x1: x1, y1: y1, color: color, life: life, behindHeroes };
     if (jag) { L.jag = []; for (let k = 0; k < 8; k++) L.jag.push(randInt(-3, 3)); }
     B.lines.push(L);
 }
@@ -775,10 +769,12 @@ function canUseSkill(id) {
     return B.phase == "fight" && heroDeployed(id) && B.skillCd[id] <= 0;
 }
 
-// 영웅 SD 의 화면 위 손 높이 (스킬 이펙트 출발점)
-function heroCastPoint(id) {
-    let hs = S.heroes[id];
-    let p = heroPos(hs.floor, hs.slot);
+// 기본 공격과 스킬이 같은 무기 끝에서 출발한다. 사격 자세는 오른쪽으로 한 칸 이동한다.
+function heroCastPoint(id, p) {
+    const hs = S.heroes[id];
+    if (!p) p = heroPos(hs.floor, hs.slot);
+    const origin = HERO_SHOT_ORIGIN[id];
+    if (origin) return { x: p.x + 1 + origin.x, y: p.y - 26 + origin.y };
     return { x: p.x + 20, y: p.y - 12 };
 }
 
@@ -788,7 +784,6 @@ function useSkill(id) {
     B.skillCdMax[id] = K.cooldown * (1 - B.skillCdr);
     B.skillCd[id] = B.skillCdMax[id];
     B.heroAtkAnim[id] = 0.4;
-    let hp = heroCastPoint(id);
 
     if (id == "engineer") {
         B.fortHp = Math.min(B.fortMax, B.fortHp + B.fortMax * K.heal);
@@ -806,13 +801,14 @@ function useSkill(id) {
         }
     } else if (id == "alchemist") {
         // 무리 주변에 시약병을 흩뿌린다. 맞은 적은 느려진다.
+        const hp = heroCastPoint(id);
         let c = enemyCluster();
         let dmg = Math.max(15, totalTurretDps() * K.power);
         let maxX = Math.min(ENGAGE_X, VIEW.w) - 8;
         for (let k = 0; k < K.flasks; k++) {
             let wx = clamp(c.x + rand(-55, 55), FORT_RIGHT + 8, maxX);
             let wz = clamp(c.z + rand(-0.4, 0.4), 0.03, 0.97);
-            launchArc("flask", hp.x, hp.y - 2, wx, wz, 0.6 + k * 0.07, dmg, K.splash, K.slow, 3);
+            launchArc("flask", hp.x, hp.y, wx, wz, 0.6 + k * 0.07, dmg, K.splash, K.slow, 3);
         }
     } else if (id == "quartermaster") {
         B.overdriveT = K.duration;
@@ -845,14 +841,13 @@ function updateSnipeQueue(dt) {
         B.snipeQueue.splice(i, 1);
         let target = findStrongest(0, 0.5, 0, 1e9);
         if (!target || !heroDeployed("marksman")) continue;
-        let hs = S.heroes.marksman;
-        let p = heroPos(hs.floor, hs.slot);
-        let mx = p.x + 1 + MARKSMAN_MUZZLE.x, my = p.y - 26 + MARKSMAN_MUZZLE.y;
+        const { x: mx, y: my } = heroCastPoint("marksman");
+        const behindHeroes = S.heroes.marksman.slot === 0;
         let c = enemyCenter(target);
         B.heroAtkAnim.marksman = 0.18;
-        addLine(mx, my, c.x, c.y, "#ffe08a", 0.18);
-        addLine(mx, my, c.x, c.y, "#ffffff", 0.08);
-        addParticle(mx, my, 0, 0, 0.1, "#fff3c4", 2, 0, "flash");
+        addLine(mx, my, c.x, c.y, "#ffe08a", 0.18, false, behindHeroes);
+        addLine(mx, my, c.x, c.y, "#ffffff", 0.08, false, behindHeroes);
+        addParticle(mx, my, 0, 0, 0.1, "#fff3c4", behindHeroes ? 1 : 2, 0, "flash");
         addParticle(c.x, c.y, 0, 0, 0.2, "#ffe08a", 7, 0, "ring");
         dealDamage(target, q.dmg, true, true, "#ffe08a");
     }

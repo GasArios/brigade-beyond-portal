@@ -346,14 +346,13 @@ function drawQueen(f) {
 }
 
 // ================================================================
-//  영웅 SD 도트 (오른쪽을 바라봄, 16×21)
+//  SVG를 읽기 전에도 같은 무기와 발사 위치를 쓰는 26×26 대체 도트
 // ================================================================
 const SKIN = "#f6d3b3", SKIN_D = "#e0aa86";
 
-function drawHeroSD(id, f) {
+function drawHeroSD(id) {
     const c = HEROES[id].colors;
     let b = makeBuf(17, 22);
-    let atk = (f == 1);
     // 뒷머리
     if (id == "engineer") {
         bEllipse(b, 3.5, 10.5, 1.6, 3.4, c.hair);       // 양갈래
@@ -385,26 +384,55 @@ function drawHeroSD(id, f) {
         bRect(b, 5, 3, 9, 1, "#5a3a1e");
         bRect(b, 7, 2, 2, 2, c.accent); bRect(b, 11, 2, 2, 2, c.accent);
         bSet(b, 7, 2, "#4fd1c5"); bSet(b, 11, 2, "#4fd1c5");
-        // 렌치
-        if (atk) { bLine(b, 11, 14, 16, 12, "#9aa6b2", 1); bSet(b, 16, 11, "#9aa6b2"); }
-        else { bLine(b, 12, 13, 13, 18, "#9aa6b2", 1); bSet(b, 14, 13, "#9aa6b2"); }
     } else if (id == "gunner") {
         bEllipse(b, 8.5, 2.5, 5.3, 2.2, c.outfit);
         bRect(b, 4, 3, 10, 1, c.outfitDark);
         bRect(b, 9, 4, 6, 1, "#141a2a");
         bSet(b, 8, 2, c.accent);
-        // 소총
-        if (atk) { bLine(b, 9, 13, 16, 12, "#3a2e26", 1); bSet(b, 16, 11, "#c9c9c9"); }
-        else { bLine(b, 10, 11, 14, 17, "#3a2e26", 1); }
     } else if (id == "alchemist") {
         bRect(b, 3, 3, 12, 1, c.outfitDark);
         bTri(b, 5, 3, 13, 3, 6, -4, c.outfit);
         bRect(b, 6, 2, 6, 1, c.accent);
-        // 플라스크
-        if (atk) { bRect(b, 14, 10, 2, 2, c.accent); bSet(b, 14, 9, "#e8e8e8"); bLine(b, 11, 13, 14, 11, c.outfit, 1); }
-        else { bRect(b, 12, 15, 2, 2, c.accent); bSet(b, 12, 14, "#e8e8e8"); }
     }
-    return bOutline(b, "#24160f");
+    const body = bOutline(b, "#24160f");
+    const unit = makeBuf(26, 26);
+    for (let y = 0; y < body.h; y++) {
+        for (let x = 0; x < body.w; x++) bSet(unit, x + 5, y + 4, bGet(body, x, y));
+    }
+    // 각 무기의 끝점은 HERO_SHOT_ORIGIN과 맞춘다. 시엘의 장총은 두 자세 모두 drawMarksmanRifle이 그린다.
+    const pal = {
+        X: "#26182f", w: "#f3fcff", s: "#929cb4", b: "#42405b", c: "#c27440",
+        g: "#ffcc68", t: "#29b5ae", T: "#78f8de", h: SKIN, r: "#cf3f50",
+        a: "#eeff96", l: "#90ec65", v: "#22aa71"
+    };
+    if (id == "engineer") {
+        bMap(unit, 14, 11, [
+            ".......XwwX", "......XsX..", "......XsX..", ".....XssXXs",
+            "....XgTtwwX", "...XcgXssX.", "..XhgX.....", ".XhhX......", "XgcX......."
+        ], pal);
+    } else if (id == "gunner") {
+        bMap(unit, 10, 16, [
+            "...XXXXXXXXgggX", ".XgrrrgwwwgsbbX", "XccrrrcsssbbbbX",
+            ".XhhXbXXhhXcccX", ".....X.....XXX."
+        ], pal);
+    } else if (id == "alchemist") {
+        bRect(unit, 16, 18, 3, 2, SKIN);
+        bMap(unit, FLASK_FRAME.x, FLASK_FRAME.y, [
+            "..XXX..", "..XgX..", ".XwsTX.", "XwTTttX",
+            "XwaallX", "XTlllvX", "XtvvvvX", ".XXXXX."
+        ], pal);
+    } else if (id == "quartermaster") {
+        bMap(unit, 11, 16, [
+            ".......XXXXXXX", "XXXXX.XggwwwgX", "XwggX.XgcbbbcX",
+            "XhrrgXhhXXXXXX", "XhrrX.XcX.....", ".XXX.........."
+        ], pal);
+    } else if (id == "warden") {
+        bMap(unit, 21, 4, ["..X..", ".XTX.", "XTwtX", "XtTtX", ".XtX.", "XgXgX", ".XgX."], pal);
+        bRect(unit, 23, 11, 1, 13, pal.g);
+        bRect(unit, 16, 18, 7, 2, c.outfitDark);
+        bRect(unit, 22, 18, 3, 2, SKIN);
+    }
+    return unit;
 }
 
 // ================================================================
@@ -697,14 +725,76 @@ function shortNum(n) {
 // ================================================================
 let SPR = {};
 
-// SVG를 한 번만 도트 크기로 구워 둔다. 읽는 동안이나 파일이 없으면 기존 SD를 쓴다.
+// 공격 자세의 26×26 좌표. 섬광과 투사체가 같은 지점에서 출발한다.
+const HERO_SHOT_ORIGIN = {
+    engineer: { x: 23, y: 13 },      // 렌치의 두 갈래 사이
+    gunner: { x: 24, y: 17 },        // 포병총
+    alchemist: { x: 22, y: 19 },     // 플라스크 몸통
+    quartermaster: { x: 24, y: 17 }, // 권총
+    marksman: { x: 25, y: 17 },      // 저격총
+    warden: { x: 23, y: 6 }          // 지팡이의 결정
+};
+
+function drawMarksmanRifle(ctx, atk) {
+    function dot(x, y, w, h, color) {
+        ctx.fillStyle = color;
+        ctx.fillRect(x, y, w, h);
+    }
+    const barrel = HERO_SHOT_ORIGIN.marksman.y + (atk ? 0 : 1);
+    const stock = atk ? barrel : barrel + 1;
+    const ink = "#251829";
+    // 나무 개머리판과 강철 총열
+    dot(7, stock - 1, 6, 4, ink);
+    dot(11, barrel - 1, 14, 3, ink);
+    dot(8, stock, 4, 2, "#91452f");
+    dot(8, stock, 4, 1, "#d78043");
+    dot(10, stock + 1, 2, 1, "#ffe4c7");
+    dot(15, barrel, 8, 1, "#c3cddd");
+    dot(12, barrel, 2, 1, "#bc783d");
+    dot(14, barrel, 1, 1, "#ffda7a");
+    dot(12, barrel + 1, 2, 1, "#874537");
+    dot(15, barrel + 1, 5, 1, "#975131");
+    dot(17, barrel + 1, 2, 1, "#ffe4c7");
+    dot(23, barrel - 1, 2, 3, "#54475b");
+    dot(23, barrel - 1, 1, 2, "#efb768");
+    // 황동 테의 조준경
+    dot(11, barrel - 2, 7, 2, ink);
+    dot(12, barrel - 2, 3, 1, "#9298af");
+    dot(11, barrel - 2, 1, 1, "#f4b767");
+    dot(15, barrel - 2, 2, 2, "#a4653b");
+    dot(16, barrel - 2, 1, 1, "#ffda7a");
+    if (atk) dot(HERO_SHOT_ORIGIN.marksman.x, barrel - 1, 1, 3, "#fff3c4");
+}
+
+// 루미에의 손에 든 병을 분리해서 투척할 때도 같은 도트를 사용한다.
+const FLASK_FRAME = { x: 19, y: 14, w: 7, h: 8 };
+function setHeroUnit(id, canvas) {
+    SPR.unit[id] = canvas;
+    SPR.attackUnit[id] = canvas;
+    // 자세가 다른 두 영웅만 공격용 캔버스를 한 번 더 만든다.
+    if (id != "alchemist" && id != "marksman") return;
+    const attack = document.createElement("canvas");
+    attack.width = attack.height = 26;
+    const ctx = attack.getContext("2d");
+    ctx.drawImage(canvas, 0, 0);
+    if (id == "alchemist") {
+        const { x, y, w, h } = FLASK_FRAME;
+        ctx.clearRect(x, y, w, h);
+    } else {
+        drawMarksmanRifle(canvas.getContext("2d"), false);
+        drawMarksmanRifle(ctx, true);
+    }
+    SPR.attackUnit[id] = attack;
+}
+
+// SVG를 한 번만 도트 크기로 구워 둔다. 읽을 수 없으면 먼저 만든 대체 도트가 남는다.
 function loadHeroUnit(id) {
     const img = new Image();
     img.onload = function () {
         let cv = document.createElement("canvas");
         cv.width = 26; cv.height = 26;
         cv.getContext("2d").drawImage(img, 0, 0, 26, 26);
-        SPR.unit[id] = cv;
+        setHeroUnit(id, cv);
     };
     img.src = "art/units/" + id + ".svg";
 }
@@ -719,12 +809,12 @@ function buildSprites() {
         queen:   [0, 1, 2, 3, 4, 5].map(f => makeFrame(drawQueen(f)))
     };
     SPR.unit = {};
-    SPR.hero = {};
+    SPR.attackUnit = {};
     SPR.portrait = {};
     for (let i = 0; i < HERO_ORDER.length; i++) {
         let id = HERO_ORDER[i];
+        setHeroUnit(id, bToCanvas(drawHeroSD(id), false));
         loadHeroUnit(id);
-        SPR.hero[id] = [makeFrame(drawHeroSD(id, 0)), makeFrame(drawHeroSD(id, 1))];
         SPR.portrait[id] = bToCanvas(drawPortrait(id), false).toDataURL();
     }
     SPR.icon = {};
