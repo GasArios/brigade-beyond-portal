@@ -28,7 +28,12 @@
 | ![황동 고글을 쓴 엘라](game/art/portraits/engineer.png) | ![은발을 땋은 카트린](game/art/portraits/gunner.png) | ![시약병 머리핀을 단 루미에](game/art/portraits/alchemist.png) |
 | 마도기술자 | 포병장 | 연금술사 |
 
-엘라, 카트린, 루미에의 초상화는 112×128 픽셀의 투명 PNG다. 한나, 시엘, 세레스는 게임에서 생성한 도트 초상화를 쓴다.
+| 한나 크로이츠 | 시엘 그레이 | 세레스 아르덴 |
+| :---: | :---: | :---: |
+| ![약모와 둥근 안경을 쓴 한나](game/art/portraits/quartermaster.png) | ![두건과 단안경을 쓴 시엘](game/art/portraits/marksman.png) | ![헤일로와 청색 머리띠의 세레스](game/art/portraits/warden.png) |
+| 보급장교 | 저격수 | 결계술사 |
+
+여섯 영웅의 초상화는 모두 112×128 픽셀의 투명 PNG다.
 
 영웅 탭에서 초상화를 누른 다음 **크게 보기**를 누르면 원화를 볼 수 있다.
 갤러리에서 고른 일러스트가 있으면 우선 표시된다. 상세 화면의 **기본 원화로** 또는 **기본 그림으로**를 누르면 기본 그림으로 돌아간다.
