@@ -557,12 +557,17 @@ function updateHeroes(dt) {
             addParticle(c.x, c.y, 0, 0, 0.12, "#9fe0ff", 4, 0, "ring");
             dealDamage(target, dmg, true, true, "#9fe0ff");
         } else if (A.kind == "orb") {
-            addLine(hx, hy, c.x, c.y, "#58f1d8", 0.1, true);
+            // SD 그림이 있으면 뻗은 손끝에서 나간다 (사격 중 SD는 오른쪽으로 한 칸)
+            let ox = hx, oy = hy;
+            if (HERO_HAND[id] && SPR.unit[id]) { ox = p.x + 1 + HERO_HAND[id].x; oy = p.y - 26 + HERO_HAND[id].y; }
+            addLine(ox, oy, c.x, c.y, "#58f1d8", 0.1, true);
             addParticle(c.x, c.y, 0, 0, 0.25, "#9cc4ff", 5, 0, "ring");
             dealDamage(target, dmg, true, false);
         } else if (A.kind == "pistol") {
-            addLine(hx, hy, c.x, c.y, "#ffe9a8", 0.05);
-            addParticle(hx + 1, hy, 0, 0, 0.05, "#fff3c4", 1, 0, "flash");
+            let ox = hx, oy = hy;
+            if (HERO_HAND[id] && SPR.unit[id]) { ox = p.x + 1 + HERO_HAND[id].x; oy = p.y - 26 + HERO_HAND[id].y; }
+            addLine(ox, oy, c.x, c.y, "#ffe9a8", 0.05);
+            addParticle(ox + 1, oy, 0, 0, 0.05, "#fff3c4", 1, 0, "flash");
             dealDamage(target, dmg, false, false);
         } else if (A.kind == "flask") {
             let lead = target.def.air ? 0 : target.speed * 0.8;

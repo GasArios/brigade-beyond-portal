@@ -733,6 +733,12 @@ function drawFortressLive(ctx, t) {
     drawFortressCracks(ctx);
 }
 
+// 26×26 SD 안에서 공격이 나가는 손 위치 (GPT 원본 그림 기준)
+const HERO_HAND = {
+    warden: { x: 25, y: 18 },         // 오른쪽으로 뻗은 손끝 바로 바깥
+    quartermaster: { x: 21, y: 18 }   // 장부를 든 오른손 옆
+};
+
 // 26×26 SD 안의 발사 위치. 대기 중에는 총구와 개머리판을 조금 내린다.
 const MARKSMAN_MUZZLE = { x: 25, y: 17 };
 function drawMarksmanRifle(dot, atk) {
@@ -807,21 +813,19 @@ function drawHero(ctx, id, i, t) {
     } else if (id == "marksman") {
         drawMarksmanRifle(dot, atk);
     } else if (id == "warden") {
-        // 결정 지팡이: 쏠 때 결정이 밝게 빛난다
-        dot(24, 9, 1, 14, "#c9a227");
-        dot(23, 6, 3, 3, (atk || glow) ? "#58f1d8" : "#2e9a8f");
-        dot(24, 5, 1, 1, "#e0fffb");
-        if (atk) { dot(22, 7, 1, 1, "#e0fffb"); dot(26, 7, 1, 1, "#e0fffb"); dot(24, 3, 1, 1, "#9cc4ff"); }
-    } else if (id == "quartermaster") {
-        // 평소엔 장부, 쏠 때는 신호 권총
+        // 소품은 SD 그림에 있다. 쏠 때 뻗은 손끝에 결계 빛만 더한다.
         if (atk) {
-            dot(18, 17, 4, 2, "#3a3f4a");
-            dot(22, 17, 1, 1, "#a8b0bc");
-            dot(23, 16, 1, 3, "#fff3c4");
-        } else {
-            dot(15, 17, 5, 5, "#d8c9a8");
-            dot(16, 18, 3, 1, "#8a7a5a"); dot(16, 20, 3, 1, "#8a7a5a");
-            dot(16, 16, 3, 1, "#e8b84a");
+            const hx = HERO_HAND.warden.x, hy = HERO_HAND.warden.y;
+            dot(hx, hy, 1, 1, "#e0fffb");
+            dot(hx - 1, hy, 1, 1, "#58f1d8"); dot(hx + 1, hy, 1, 1, "#58f1d8");
+            dot(hx, hy - 1, 1, 1, "#58f1d8"); dot(hx, hy + 1, 1, 1, "#58f1d8");
+        }
+    } else if (id == "quartermaster") {
+        // 장부는 SD 그림에 있다. 쏠 때 손 옆에 총구 섬광만 더한다.
+        if (atk) {
+            const hx = HERO_HAND.quartermaster.x, hy = HERO_HAND.quartermaster.y;
+            dot(hx, hy - 1, 1, 3, "#fff3c4");
+            dot(hx + 1, hy, 1, 1, "#ffe9a8");
         }
     } else {
         let dy = atk ? -4 : 0;
