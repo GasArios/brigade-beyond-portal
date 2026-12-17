@@ -114,7 +114,6 @@ const HEROES = {
         colors: { hair: "#5fd3c0", hairDark: "#2e9586", eye: "#a777e0", outfit: "#4b3568", outfitDark: "#30213f", accent: "#7bd389", trim: "#d8c9f0" },
         art: true
     },
-    // 아래 세 명은 아직 원화가 없어서 도트 초상화를 쓴다 (art 가 없음)
     quartermaster: {
         name: "한나 크로이츠", role: "보급장교", unit: "여단 보급대",
         joinWave: 18,
@@ -122,7 +121,8 @@ const HEROES = {
         effect: "처치와 웨이브 보상으로 얻는 금 증가. 스킬 재사용 시간 감소.",
         attack: { damage: 9, rate: 1.0, range: 170, kind: "pistol" },
         goldBonus: 0.08, goldBonusPerLv: 0.02, skillCdr: 0.10,
-        colors: { hair: "#f08cb0", hairDark: "#b8507a", eye: "#3fae6a", outfit: "#6b6a3e", outfitDark: "#4a4a2a", accent: "#e8b84a", trim: "#c94a3a" }
+        colors: { hair: "#f08cb0", hairDark: "#b8507a", eye: "#3fae6a", outfit: "#6b6a3e", outfitDark: "#4a4a2a", accent: "#e8b84a", trim: "#c94a3a" },
+        art: true
     },
     marksman: {
         name: "시엘 그레이", role: "저격수", unit: "여단 정찰대",
@@ -140,7 +140,8 @@ const HEROES = {
         effect: "결계로 요새가 받는 피해를 줄인다. 마력 구체는 공중 적도 맞히고 방어를 무시한다.",
         attack: { damage: 14, rate: 0.9, range: 190, kind: "orb" },
         fortGuard: 0.10, fortGuardPerLv: 0.015, fortGuardMax: 0.45,
-        colors: { hair: "#f3d88a", hairDark: "#c9a35a", eye: "#8f6be0", outfit: "#e9e6f5", outfitDark: "#b8b2d6", accent: "#3e6fd0", trim: "#58f1d8" }
+        colors: { hair: "#f3d88a", hairDark: "#c9a35a", eye: "#8f6be0", outfit: "#e9e6f5", outfitDark: "#b8b2d6", accent: "#3e6fd0", trim: "#58f1d8" },
+        art: true
     }
 };
 const HERO_ORDER = ["engineer", "gunner", "alchemist", "quartermaster", "marksman", "warden"];
