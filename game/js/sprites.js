@@ -155,137 +155,7 @@ function makeFrame(b) {
 // ================================================================
 //  마물 (모두 왼쪽을 바라봄)
 // ================================================================
-const OUTLINE_ENEMY = "#1a1020";
-
-function drawBeast(f) {
-    let b = makeBuf(19, 13);
-    const fur = "#6d4c8c", dark = "#4a3266", light = "#9573b5", horn = "#eee2c8", eye = "#ff5c3a";
-    // 다리 (프레임마다 번갈아 들기)
-    let liftA = (f == 0) ? 0 : 1, liftB = (f == 0) ? 1 : 0;
-    bRect(b, 6, 8, 1, 3 - liftA, dark); bRect(b, 13, 8, 1, 3 - liftA, dark);
-    bRect(b, 8, 8, 1, 3 - liftB, fur);  bRect(b, 15, 8, 1, 3 - liftB, fur);
-    // 몸통
-    bEllipse(b, 11, 6.5, 6.2, 3.3, fur);
-    bEllipse(b, 11, 8.2, 4.8, 1.3, dark);
-    bEllipse(b, 11, 5.0, 5.0, 1.2, light);
-    // 꼬리
-    bLine(b, 17, 6, 18, 3, fur, 1);
-    // 갈기 가시
-    bSet(b, 9, 2, dark); bSet(b, 12, 2, dark); bSet(b, 15, 3, dark);
-    // 머리
-    bEllipse(b, 4.5, 5.5, 3.3, 2.8, fur);
-    bRect(b, 1, 6, 3, 2, fur);
-    bSet(b, 1, 8, horn); bSet(b, 3, 8, horn);          // 이빨
-    bSet(b, 3, 4, eye); bSet(b, 2, 4, eye);
-    bSet(b, 5, 2, horn); bSet(b, 6, 1, horn); bSet(b, 7, 1, horn); // 뿔
-    return bOutline(b, OUTLINE_ENEMY);
-}
-
-function drawArmored(f) {
-    let b = makeBuf(23, 15);
-    const skin = "#5c544e", dark = "#3d3733", shell = "#8ea4b3", shellD = "#5d7280", shellL = "#c3d3de", eye = "#ffd23a", horn = "#eee2c8";
-    let liftA = (f == 0) ? 0 : 1, liftB = (f == 0) ? 1 : 0;
-    bRect(b, 6, 10, 2, 3 - liftA, dark); bRect(b, 15, 10, 2, 3 - liftA, dark);
-    bRect(b, 9, 10, 2, 3 - liftB, skin); bRect(b, 18, 10, 2, 3 - liftB, skin);
-    bEllipse(b, 13, 8.5, 8.3, 3.6, skin);
-    // 등딱지
-    bEllipse(b, 13.5, 6.5, 7.6, 3.6, shell);
-    bEllipse(b, 13.5, 5.0, 6.0, 1.4, shellL);
-    bLine(b, 10, 3, 10, 9, shellD, 1); bLine(b, 14, 3, 14, 9, shellD, 1); bLine(b, 18, 4, 18, 9, shellD, 1);
-    // 머리
-    bEllipse(b, 4.5, 8.5, 3.6, 3.0, skin);
-    bRect(b, 1, 9, 3, 2, skin);
-    bSet(b, 3, 7, eye);
-    bSet(b, 1, 6, horn); bSet(b, 0, 5, horn); bSet(b, 2, 6, horn);  // 앞으로 난 뿔
-    return bOutline(b, OUTLINE_ENEMY);
-}
-
-function drawTroll(f) {
-    let b = makeBuf(20, 27);
-    const skin = "#6f8f5a", dark = "#4c6a3e", light = "#93b37a", cloth = "#6b4a2b", eye = "#ffcf3a", tusk = "#eee2c8", wood = "#8a6a3a", woodD = "#5e4524";
-    let step = (f == 0) ? 0 : 1;
-    // 다리
-    bRect(b, 7, 20, 3, 5 - step, dark); bRect(b, 11, 20, 3, 4 + step, skin);
-    bRect(b, 6, 24 - step, 4, 1, dark); bRect(b, 11, 23 + step, 4, 1, skin);
-    // 허리 천
-    bRect(b, 6, 18, 9, 3, cloth);
-    // 뒤쪽 팔
-    bLine(b, 14, 11, 16, 18, dark, 2);
-    // 몸통
-    bEllipse(b, 10.5, 13.5, 5.8, 5.8, skin);
-    bEllipse(b, 12.5, 14.5, 3.0, 4.2, dark);
-    bEllipse(b, 9, 12, 3.2, 3.0, light);
-    // 머리
-    bEllipse(b, 8, 6, 3.4, 3.4, skin);
-    bRect(b, 6, 4, 4, 1, dark);              // 눈썹
-    bSet(b, 6, 5, eye);
-    bSet(b, 5, 8, tusk); bSet(b, 5, 7, tusk);
-    // 앞쪽 팔과 몽둥이
-    if (f == 0) {
-        bLine(b, 6, 11, 4, 16, skin, 2);
-        bLine(b, 3, 16, 2, 6, wood, 2);
-        bEllipse(b, 2.5, 5, 2.2, 2.6, woodD);
-    } else {
-        bLine(b, 6, 11, 3, 14, skin, 2);
-        bLine(b, 3, 14, 0, 9, wood, 2);
-        bEllipse(b, 1.2, 7.5, 2.0, 2.4, woodD);
-    }
-    return bOutline(b, OUTLINE_ENEMY);
-}
-
-function drawWyvern(f) {
-    let b = makeBuf(28, 18);
-    const body = "#8a3b2e", dark = "#5e241b", belly = "#d08a52", wing = "#b4583f", bone = "#5e241b", eye = "#ffe14a", horn = "#eee2c8";
-    // 날개 (뒤쪽)
-    if (f == 0) {
-        bTri(b, 12, 9, 21, 9, 19, 0, wing);
-        bLine(b, 13, 9, 19, 0, bone, 1); bLine(b, 19, 0, 20, 9, bone, 1);
-    } else {
-        bTri(b, 12, 10, 21, 10, 19, 17, wing);
-        bLine(b, 13, 10, 19, 17, bone, 1); bLine(b, 19, 17, 20, 10, bone, 1);
-    }
-    // 꼬리
-    bLine(b, 20, 11, 26, 13, body, 1);
-    bTri(b, 25, 11, 27, 13, 25, 15, dark);
-    // 몸통
-    bEllipse(b, 15.5, 10.5, 5.8, 3.2, body);
-    bEllipse(b, 15, 12.2, 4.2, 1.3, belly);
-    // 목과 머리
-    bLine(b, 11, 9, 7, 7, body, 2);
-    bEllipse(b, 4.5, 6.5, 3.0, 2.1, body);
-    bRect(b, 1, 7, 3, 1, dark);
-    bSet(b, 3, 5, eye);
-    bSet(b, 6, 4, horn); bSet(b, 7, 3, horn);
-    // 다리
-    bSet(b, 14, 14, dark); bSet(b, 17, 14, dark);
-    return bOutline(b, OUTLINE_ENEMY);
-}
-
-function drawShaman(f) {
-    let b = makeBuf(15, 22);
-    const robe = "#5b3b5e", robeD = "#3d2640", skin = "#8bab6a", bone = "#eee2c8", eye = "#ff4a4a", wood = "#7a5a32";
-    const orb = (f == 0) ? "#d07dff" : "#f0c2ff";
-    // 지팡이
-    bLine(b, 2, 4, 2, 20, wood, 1);
-    bEllipse(b, 2.5, 3, 2.0, 2.0, orb);
-    // 다리
-    bRect(b, 6, 17, 1, 3, skin); bRect(b, 9, 17, 1, 3, skin);
-    // 로브
-    bTri(b, 8, 8, 3, 18, 13, 18, robe);
-    bRect(b, 5, 10, 6, 7, robe);
-    bLine(b, 8, 11, 8, 17, robeD, 1);
-    // 팔 (지팡이 쥔 손)
-    bLine(b, 6, 11, 3, 13, robe, 1);
-    bSet(b, 3, 13, skin);
-    // 머리와 해골 가면
-    bEllipse(b, 8, 6.5, 3.2, 3.2, skin);
-    bRect(b, 5, 5, 4, 4, bone);
-    bSet(b, 6, 6, eye); bSet(b, 8, 6, eye);
-    // 깃털 장식
-    bSet(b, 6, 2, "#d9483b"); bSet(b, 8, 1, "#4fd1c5"); bSet(b, 10, 2, "#e8b23a"); bSet(b, 8, 2, "#d9483b");
-    return bOutline(b, OUTLINE_ENEMY);
-}
-
+// 일반 마물은 grunts.js에 둔다. 와이번 왕은 기존 여섯 프레임을 유지한다.
 function drawQueen(f) {
     // 전투 판정은 기존 52×34 그대로. 먼 날개와 가까운 날개의 박자를 엇갈리게 한다.
     let b = makeBuf(52, 34);
@@ -800,14 +670,8 @@ function loadHeroUnit(id) {
 }
 
 function buildSprites() {
-    SPR.enemy = {
-        beast:   [makeFrame(drawBeast(0)), makeFrame(drawBeast(1))],
-        armored: [makeFrame(drawArmored(0)), makeFrame(drawArmored(1))],
-        troll:   [makeFrame(drawTroll(0)), makeFrame(drawTroll(1))],
-        wyvern:  [makeFrame(drawWyvern(0)), makeFrame(drawWyvern(1))],
-        shaman:  [makeFrame(drawShaman(0)), makeFrame(drawShaman(1))],
-        queen:   [0, 1, 2, 3, 4, 5].map(f => makeFrame(drawQueen(f)))
-    };
+    SPR.enemy = buildGruntSprites();
+    SPR.enemy.queen = [0, 1, 2, 3, 4, 5].map(f => makeFrame(drawQueen(f)));
     SPR.unit = {};
     SPR.attackUnit = {};
     SPR.portrait = {};
