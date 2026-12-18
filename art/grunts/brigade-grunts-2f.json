@@ -1,0 +1,325 @@
+{
+  "meta": {
+    "image": "brigade-grunts-2f.png",
+    "width": 96,
+    "height": 120,
+    "layout": "A above B",
+    "cell": [
+      24,
+      20
+    ],
+    "unit": "px",
+    "facing": "left",
+    "loop": [
+      0,
+      1
+    ],
+    "anchor": "bottom-center",
+    "rate": "air ? 5 : walking ? speed/7 : 2"
+  },
+  "sprites": {
+    "beast": {
+      "name": "마수 무리",
+      "air": false,
+      "previewFrameMs": 270,
+      "origin": [
+        8,
+        10
+      ],
+      "originalGameCanvas": [
+        19,
+        13
+      ],
+      "rects": [
+        {
+          "x": 4,
+          "y": 10,
+          "w": 16,
+          "h": 10
+        },
+        {
+          "x": 4,
+          "y": 70,
+          "w": 16,
+          "h": 10
+        }
+      ]
+    },
+    "armored": {
+      "name": "갑각 마수",
+      "air": false,
+      "previewFrameMs": 470,
+      "origin": [
+        8.5,
+        11
+      ],
+      "originalGameCanvas": [
+        23,
+        15
+      ],
+      "rects": [
+        {
+          "x": 27,
+          "y": 9,
+          "w": 17,
+          "h": 11
+        },
+        {
+          "x": 27,
+          "y": 69,
+          "w": 17,
+          "h": 11
+        }
+      ]
+    },
+    "troll": {
+      "name": "트롤",
+      "air": false,
+      "previewFrameMs": 700,
+      "origin": [
+        7.5,
+        19
+      ],
+      "originalGameCanvas": [
+        20,
+        27
+      ],
+      "rects": [
+        {
+          "x": 52,
+          "y": 1,
+          "w": 15,
+          "h": 19
+        },
+        {
+          "x": 52,
+          "y": 61,
+          "w": 15,
+          "h": 19
+        }
+      ]
+    },
+    "shaman": {
+      "name": "정령 주술사",
+      "air": false,
+      "previewFrameMs": 580,
+      "origin": [
+        6,
+        16
+      ],
+      "originalGameCanvas": [
+        15,
+        22
+      ],
+      "rects": [
+        {
+          "x": 78,
+          "y": 4,
+          "w": 12,
+          "h": 16
+        },
+        {
+          "x": 78,
+          "y": 64,
+          "w": 12,
+          "h": 16
+        }
+      ]
+    },
+    "charger": {
+      "name": "엄니 돌격수",
+      "air": false,
+      "previewFrameMs": 200,
+      "origin": [
+        8.5,
+        11
+      ],
+      "originalGameCanvas": null,
+      "rects": [
+        {
+          "x": 3,
+          "y": 29,
+          "w": 17,
+          "h": 11
+        },
+        {
+          "x": 3,
+          "y": 89,
+          "w": 17,
+          "h": 11
+        }
+      ]
+    },
+    "slime": {
+      "name": "산성 슬라임",
+      "air": false,
+      "previewFrameMs": 400,
+      "origin": [
+        5.5,
+        8
+      ],
+      "originalGameCanvas": null,
+      "rects": [
+        {
+          "x": 30,
+          "y": 32,
+          "w": 11,
+          "h": 8
+        },
+        {
+          "x": 30,
+          "y": 92,
+          "w": 11,
+          "h": 8
+        }
+      ]
+    },
+    "burrower": {
+      "name": "땅굴 벌레",
+      "air": false,
+      "previewFrameMs": 500,
+      "origin": [
+        7,
+        11
+      ],
+      "originalGameCanvas": null,
+      "rects": [
+        {
+          "x": 53,
+          "y": 29,
+          "w": 14,
+          "h": 11
+        },
+        {
+          "x": 53,
+          "y": 89,
+          "w": 14,
+          "h": 11
+        }
+      ]
+    },
+    "thornback": {
+      "name": "가시 껍질 거북",
+      "air": false,
+      "previewFrameMs": 640,
+      "origin": [
+        9,
+        12
+      ],
+      "originalGameCanvas": null,
+      "rects": [
+        {
+          "x": 75,
+          "y": 28,
+          "w": 18,
+          "h": 12
+        },
+        {
+          "x": 75,
+          "y": 88,
+          "w": 18,
+          "h": 12
+        }
+      ]
+    },
+    "wyvern": {
+      "name": "와이번",
+      "air": true,
+      "previewFrameMs": 200,
+      "origin": [
+        10.5,
+        13
+      ],
+      "originalGameCanvas": [
+        28,
+        18
+      ],
+      "rects": [
+        {
+          "x": 1,
+          "y": 47,
+          "w": 21,
+          "h": 13
+        },
+        {
+          "x": 1,
+          "y": 107,
+          "w": 21,
+          "h": 13
+        }
+      ]
+    },
+    "razorbat": {
+      "name": "칼날박쥐 떼",
+      "air": true,
+      "previewFrameMs": 200,
+      "origin": [
+        7.5,
+        9
+      ],
+      "originalGameCanvas": null,
+      "rects": [
+        {
+          "x": 28,
+          "y": 51,
+          "w": 15,
+          "h": 9
+        },
+        {
+          "x": 28,
+          "y": 111,
+          "w": 15,
+          "h": 9
+        }
+      ]
+    },
+    "hornet": {
+      "name": "독침 말벌",
+      "air": true,
+      "previewFrameMs": 200,
+      "origin": [
+        7,
+        10
+      ],
+      "originalGameCanvas": null,
+      "rects": [
+        {
+          "x": 53,
+          "y": 50,
+          "w": 14,
+          "h": 10
+        },
+        {
+          "x": 53,
+          "y": 110,
+          "w": 14,
+          "h": 10
+        }
+      ]
+    },
+    "porter": {
+      "name": "짐꾼 괴조",
+      "air": true,
+      "previewFrameMs": 200,
+      "origin": [
+        9,
+        16
+      ],
+      "originalGameCanvas": null,
+      "rects": [
+        {
+          "x": 75,
+          "y": 44,
+          "w": 18,
+          "h": 16
+        },
+        {
+          "x": 75,
+          "y": 104,
+          "w": 18,
+          "h": 16
+        }
+      ]
+    }
+  }
+}

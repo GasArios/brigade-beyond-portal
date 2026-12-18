@@ -61,6 +61,7 @@
 | `game/art/portraits/` | 영웅 도트 초상화 (투명 PNG, 112×128) |
 | `game/art/fortresses/` | 요새 11종 층별 도트(PNG), 효과 레이어, 문장. 원본 코드와 미리보기는 `art/fortresses/` |
 | `game/art/units/`, `game/art/ui/` | 전장 영웅, 여단 휘장과 스킬 아이콘 (SVG) |
+| [일반 마물 도트](art/grunts/), `game/js/grunts.js` | 12종의 이동 동작과 원본. 5종은 전장에 등장하고 7종은 그림만 준비됨 |
 | `game/js/sprites.js` | 마물과 대체 도트 생성, 영웅 SVG 로딩 |
 | `game/js/ui.js` | 패널 탭, 팝업, 스토리 대화창 |
 | `game/js/mode.js` | 처음 화면, 무한 방어 / 작전 캠페인 모드 규칙과 전환, 작전 목록과 결과 |
