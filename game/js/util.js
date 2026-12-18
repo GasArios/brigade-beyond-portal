@@ -61,7 +61,7 @@ function newSave() {
         fac: { wall: 1, engine: 1, factory: 0 },
         story: {},                       // 본 스토리 기록
         stats: { kills: 0, playSec: 0, fails: 0, bossKills: 0 },
-        settings: { auto: false, prepV: 1, speed: 1, autoSkill: false, shake: true, collapsed: false, tab: "turret" },
+        settings: { auto: false, prepV: 1, hideInFight: true, speed: 1, autoSkill: false, shake: true, collapsed: false, tab: "turret" },
         lastSeen: Date.now(),
         lastWaveGoldPerSec: 0
     };
@@ -131,7 +131,7 @@ function newCampaign() {
         story: {},                 // 본 스토리 기록
         run: null,                 // 진행 중인 작전 { op, reserves, fails, state }
         stats: { clears: 0, fails: 0, playSec: 0 },
-        settings: { auto: false, prepV: 1, speed: 1, autoSkill: false, shake: true, collapsed: false, tab: "turret" }
+        settings: { auto: false, prepV: 1, hideInFight: true, speed: 1, autoSkill: false, shake: true, collapsed: false, tab: "turret" }
     };
 }
 

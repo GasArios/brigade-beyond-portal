@@ -25,15 +25,15 @@ img.px { image-rendering: pixelated; }
   grid-template-rows: auto minmax(0, 1.5fr) minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: "top" "field" "panel"; }
-#app.collapsed { grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "top" "field"; }
-#app.collapsed #panel { display: none; }
+#app.collapsed, #app.fight-hide { grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "top" "field"; }
+#app.collapsed #panel, #app.fight-hide #panel, #app.fight-hide #btn-panel { display: none; }
 
 /* ---------- 전체 가로 화면 = 좌우 ---------- */
 @media (min-aspect-ratio: 7/5) {
   #app { grid-template-columns: minmax(0, 1.9fr) minmax(230px, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     grid-template-areas: "field top" "field panel"; }
-  #app.collapsed { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
+  #app.collapsed, #app.fight-hide { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
     grid-template-areas: "top" "field"; }
   #field { border-right: 1px solid var(--line); }
 }

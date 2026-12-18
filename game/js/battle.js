@@ -21,6 +21,7 @@ let B = null;
 const ENGAGE_X = 300;      // 화면이 좁아도 적은 최소 이 거리 밖에서 나온다 (포격 지원도 이 안쪽에 떨어진다)
 const TARGET_MAX_X = 330;  // 이보다 먼 적은 포대·영웅이 노리지 않는다 (사거리 밖).
                            // 적은 늘 같은 속도로 오므로, 화면이 넓어도 사거리 안에 머무는 시간은 좁은 화면과 같다
+const SPAWN_MAX_X = 440;   // 화면이 아주 넓어도 적은 이 안쪽에서 나온다 (너무 오래 걸어오지 않게)
 const PREP_AUTO_SEC = 5;   // 자동 진행일 때 정비 시간 (이 동안 강화하고, 끝나면 다음 웨이브가 시작된다)
 const MAX_PARTICLES = 700;
 const LANE_HALF = 0.17;    // 마도 야포가 관통하는 줄의 폭 (깊이 기준, 앞뒤로)
@@ -128,7 +129,8 @@ function spawnEnemy(u) {
     let e = {
         id: B.nextId++, type: u.type, def: def, squad: u.squad,
         w: fr.w, h: fr.h,
-        x: Math.max(VIEW.w + 6, ENGAGE_X + 10) + rand(0, 20),
+        x: Math.min(Math.max(VIEW.w + 6, ENGAGE_X + 10), SPAWN_MAX_X) + rand(0, 20),
+        bornT: B.waveTime,                  // 화면 안에서 나와도 0.4초 동안 서서히 나타난다
         z: 0.5, alt: 0,
         maxHp: def.hp * waveHpMult(w) * u.squad * ((def.boss && MODE == "camp") ? CAMP_BOSS_HP : 1),
         dpsMult: (def.boss && MODE == "camp") ? CAMP_BOSS_DPS : 1,

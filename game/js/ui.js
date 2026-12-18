@@ -146,6 +146,9 @@ function updateHUD() {
         if (EL["btn-start"].textContent != label) EL["btn-start"].textContent = label;
     } else EL["btn-start"].classList.add("hidden");
 
+    // 전투 중에는 정비창을 숨겨 전장만 보이게 한다 (설정에서 끌 수 있음)
+    EL["app"].classList.toggle("fight-hide", B.phase == "fight" && S.settings.hideInFight);
+
     // 전투 중에는 강화·배치를 잠근다
     let lock = (B.phase == "fight");
     EL["panel"].classList.toggle("fight-lock", lock);
@@ -453,7 +456,7 @@ function logTabHtml() {
     }
     h += '<div class="btnrow"><button class="wbtn" data-act="to-title">처음 화면으로</button></div>';
     h += '<div class="sec" style="margin-top:12px">설정</div><div class="btnrow">';
-    h += tog("auto", "자동 진행", S.settings.auto) + tog("autoSkill", "스킬 자동 사용", S.settings.autoSkill) + tog("shake", "화면 흔들림", S.settings.shake);
+    h += tog("auto", "자동 진행", S.settings.auto) + tog("hideInFight", "전투 중 정비창 숨기기", S.settings.hideInFight) + tog("autoSkill", "스킬 자동 사용", S.settings.autoSkill) + tog("shake", "화면 흔들림", S.settings.shake);
     h += "</div>";
     if (MODE == "camp") {
         let seen = [];

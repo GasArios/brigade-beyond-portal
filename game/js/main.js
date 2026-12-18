@@ -21,6 +21,8 @@ function resizeView() {
     let pw = Math.max(1, Math.floor(field.clientWidth * dpr));
     let ph = Math.max(1, Math.floor(field.clientHeight * dpr));
     let scale = Math.max(1, Math.floor(ph / BASE_LOGICAL_H));
+    // 전투 중 정비창이 숨어서 전장이 커졌을 때는 배율을 그대로 두고 보이는 범위만 넓힌다
+    if (VIEW.scale && EL["app"].classList.contains("fight-hide")) scale = VIEW.scale;
     let lw = Math.floor(pw / scale), lh = Math.floor(ph / scale);
     if (lw == VIEW.w && lh == VIEW.h && scale == VIEW.scale) return;
 

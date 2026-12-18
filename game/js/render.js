@@ -835,7 +835,10 @@ function drawEnemy(ctx, e, t) {
     if (e.def.air) y += Math.round(Math.sin(t * 3 + e.id) * 1.5);
     // 먼 쪽 절반은 살짝 어둡게
     let img = e.flash > 0 ? fr.flash : (e.z > 0.5 ? fr.dim : fr.img);
+    let fade = (e.bornT != undefined) ? Math.min(1, (B.waveTime - e.bornT) / 0.4) : 1;
+    if (fade < 1) ctx.globalAlpha = Math.max(0, fade);
     ctx.drawImage(img, x, y);
+    ctx.globalAlpha = 1;
     // 둔화 표시
     if (e.slowT > 0) {
         ctx.fillStyle = "#7bd389";
