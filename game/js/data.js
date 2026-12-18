@@ -48,14 +48,42 @@ function turretLevelMult(lv) {
 // ---------- 마물 ----------
 // hp: 체력, speed: 이동 속도(도트/초), dps: 요새에 주는 초당 피해, armor: 받는 피해에서 빼는 값
 // gold: 처치 보상, air: 공중 유닛, regen: 초당 체력 회복 비율, heal: 주변 아군 회복 비율
+// color: 처치될 때 흩어지는 파편 색
+// 특수 행동 (battle.js 에서 처리)
+//   charge:     요새 앞 dist 도트부터 mult 배로 돌진, 처음 부딪칠 때 dps × hit 초만큼 한 번에 피해 (둔화 중이면 절반)
+//   split:      죽으면 splitInto 를 split 마리 낳는다
+//   burrow:     땅속으로 와서 조준·범위 공격을 받지 않다가 요새 앞 burrow 도트에서 솟아난다
+//   frontShell: 정면 사격(곡사가 아닌 공격)의 피해를 이 비율로 받는다. 박격포·포격 지원·시약병은 그대로
+//   sting:      원거리 공격이 작은 독침
+//   carry:      [종류, 마릿수] 를 싣고 와서 요새 앞에 떨군 뒤 날아간다. 떨구기 전에 격추하면 짐도 사라진다
 const ENEMIES = {
-    beast:   { name: "마수 무리",   hp: 18,   speed: 26, dps: 2,  armor: 0, gold: 2 },
-    armored: { name: "갑각 마수",   hp: 42,   speed: 15, dps: 4,  armor: 3, gold: 5 },
-    troll:   { name: "트롤",        hp: 150,  speed: 10, dps: 12, armor: 1, gold: 12, regen: 0.015 },
-    wyvern:  { name: "와이번",      hp: 30,   speed: 22, dps: 5,  armor: 0, gold: 7,  air: true, ranged: 95 },
-    shaman:  { name: "정령 주술사", hp: 38,   speed: 12, dps: 3,  armor: 0, gold: 9,  heal: 0.04, aura: 55 },
-    queen:   { name: "와이번 왕",   hp: 1500, speed: 8,  dps: 28, armor: 2, gold: 260, steel: 25, air: true, ranged: 150, boss: true }
+    beast:     { name: "마수 무리",     hp: 18,   speed: 26, dps: 2,  armor: 0, gold: 2,  color: "#775091" },
+    armored:   { name: "갑각 마수",     hp: 42,   speed: 15, dps: 4,  armor: 3, gold: 5,  color: "#94abbd" },
+    troll:     { name: "트롤",          hp: 150,  speed: 10, dps: 12, armor: 1, gold: 12, color: "#6f8f5a", regen: 0.015 },
+    wyvern:    { name: "와이번",        hp: 30,   speed: 22, dps: 5,  armor: 0, gold: 7,  color: "#8a3b2e", air: true, ranged: 95 },
+    shaman:    { name: "정령 주술사",   hp: 38,   speed: 12, dps: 3,  armor: 0, gold: 9,  color: "#c77dff", heal: 0.04, aura: 55 },
+    charger:   { name: "엄니 돌격수",   hp: 46,   speed: 18, dps: 5,  armor: 1, gold: 6,  color: "#b5573a", charge: { dist: 70, mult: 3.2, hit: 6 }, tip: "요새 앞에서 돌진해 크게 부딪쳐요. 둔화가 걸리면 반만 아파요" },
+    slime:     { name: "산성 슬라임",   hp: 34,   speed: 13, dps: 3,  armor: 0, gold: 4,  color: "#9ad14b", split: 2, splitInto: "slimelet", tip: "죽으면 작은 슬라임 둘로 나뉘어요. 박격포가 잘 들어요" },
+    slimelet:  { name: "작은 슬라임",   hp: 12,   speed: 17, dps: 1.5, armor: 0, gold: 1, color: "#9ad14b" },
+    burrower:  { name: "땅굴 벌레",     hp: 64,   speed: 15, dps: 7,  armor: 1, gold: 7,  color: "#c2564f", burrow: 46, tip: "땅속으로 와서 요새 앞에서 솟아나요. 솟은 뒤에만 맞힐 수 있어요" },
+    thornback: { name: "가시 껍질 거북", hp: 80,  speed: 10, dps: 5,  armor: 2, gold: 8,  color: "#7a6a4a", frontShell: 0.25, tip: "앞 껍질이 정면 사격을 막아요. 박격포·포격 지원·시약병은 그대로 들어가요" },
+    razorbat:  { name: "칼날박쥐 떼",   hp: 13,   speed: 36, dps: 2,  armor: 0, gold: 2,  color: "#6a5aa0", air: true, tip: "빠른 비행 떼예요. 에테르 코일 연쇄가 잘 들어요" },
+    hornet:    { name: "독침 말벌",     hp: 22,   speed: 24, dps: 4,  armor: 0, gold: 5,  color: "#f0b030", air: true, ranged: 115, sting: true, tip: "멀리서 독침을 쏘는 비행 적이에요. 개틀링으로 잡아요" },
+    porter:    { name: "짐꾼 괴조",     hp: 44,   speed: 20, dps: 0,  armor: 0, gold: 6,  color: "#5a6989", air: true, carry: ["beast", 3], tip: "마수를 싣고 와서 요새 앞에 떨궈요. 날아오는 동안 격추하면 짐도 사라져요" },
+    queen:     { name: "와이번 왕",     hp: 1500, speed: 8,  dps: 28, armor: 2, gold: 260, steel: 25, color: "#8a3b2e", air: true, ranged: 150, boss: true }
 };
+
+// 새 잡몹이 처음 나오는 단계와 마릿수. 기존 다섯 종과 체력 총량을 나눠 갖는다 (웨이브가 더 세지지 않게)
+// [종류, 처음 나오는 단계, 그 단계의 마릿수, 이후 몇 단계마다 1마리씩 늘어나는지]
+const GRUNT_INTRO = [
+    ["charger",   6,  1, 4],
+    ["razorbat",  9,  3, 2],
+    ["slime",    13,  1, 3],
+    ["hornet",   17,  1, 4],
+    ["thornback", 21, 1, 4],
+    ["burrower", 25,  1, 4],
+    ["porter",   29,  1, 6]
+];
 
 // 웨이브가 오를수록 강해지는 배율
 function waveHpMult(w)    { return Math.pow(1.22, w - 1); }
@@ -75,8 +103,38 @@ function waveComposition(w, boss) {
     if (w >= 4)  list.push(["wyvern",  Math.floor(w / 3)]);
     if (w >= 6)  list.push(["troll",   Math.floor((w - 3) / 3)]);
     if (w >= 8)  list.push(["shaman",  Math.floor((w - 4) / 4)]);
+
+    // 새 잡몹을 넣고, 전체 체력이 넣기 전과 같아지도록 마릿수를 줄인다
+    let budget = compositionHp(list);
+    for (let i = 0; i < GRUNT_INTRO.length; i++) {
+        let g = GRUNT_INTRO[i];
+        if (w < g[1]) continue;
+        list.push([g[0], g[2] + Math.floor((w - g[1]) / g[3])]);
+    }
+    let after = compositionHp(list);
+    if (after > budget) {
+        let f = budget / after;
+        for (let i = 0; i < list.length; i++) list[i][1] = Math.max(1, Math.round(list[i][1] * f));
+        // 반올림으로 생긴 차이는 마수 무리(맨 앞 항목) 수로 맞춘다
+        let diff = compositionHp(list) - budget;
+        list[0][1] = Math.max(1, list[0][1] - Math.round(diff / ENEMIES.beast.hp));
+    }
+
     if (boss)    list.push(["queen",   1 + Math.floor((w - 10) / 30)]);
     return list;
+}
+
+// 구성 목록의 기본 체력 합 (짐꾼이 싣고 오는 짐과 슬라임이 나뉘는 몫까지 셈)
+function compositionHp(list) {
+    let sum = 0;
+    for (let i = 0; i < list.length; i++) {
+        let d = ENEMIES[list[i][0]];
+        let hp = d.hp;
+        if (d.split) hp += d.split * ENEMIES[d.splitInto].hp;
+        if (d.carry) hp += d.carry[1] * ENEMIES[d.carry[0]].hp;
+        sum += hp * list[i][1];
+    }
+    return sum;
 }
 
 // 화면에 한 번에 그리는 마물 수 상한. 넘으면 부대 단위(×N)로 묶는다.

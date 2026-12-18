@@ -848,6 +848,7 @@ function drawHero(ctx, id, i, t) {
 
 // 발밑 그림자: 깊이감의 핵심. 땅 위(alt = 0) 자기 깊이 위치에 그린다
 function drawEnemyShadow(ctx, e) {
+    if (e.under) return;
     let x = Math.round(projX(e.x, e.z)), y = Math.round(projY(e.z, 0));
     let sw = Math.max(4, Math.floor(e.w * (e.def.air ? 0.5 : 0.75)));
     let sx = x + Math.floor((e.w - sw) / 2);
@@ -857,6 +858,16 @@ function drawEnemyShadow(ctx, e) {
 }
 
 function drawEnemy(ctx, e, t) {
+    // 땅속의 땅굴 벌레: 움직이는 흙더미만 보인다
+    if (e.under) {
+        let gx = Math.round(projX(e.x + e.w / 2, e.z)), gy = Math.round(projY(e.z, 0));
+        let bump = (Math.floor(t * 8 + e.id) % 2);
+        ctx.fillStyle = "#2a1c14"; ctx.fillRect(gx - 6, gy, 13, 1);              // 갈라진 땅
+        ctx.fillStyle = "#6b5440"; ctx.fillRect(gx - 5, gy - 2 - bump, 11, 2 + bump);
+        ctx.fillStyle = "#a08868"; ctx.fillRect(gx - 3, gy - 3 - bump, 7, 1);
+        ctx.fillStyle = "#c8b090"; ctx.fillRect(gx - 1, gy - 4 - bump, 2, 1);
+        return;
+    }
     let frames = SPR.enemy[e.type];
     let fi = Math.floor(e.anim * (e.def.boss ? 2 : 1)) % frames.length;
     let fr = frames[fi];
@@ -906,6 +917,10 @@ function drawProjectiles(ctx, t, behindHeroes = false) {
             const f = FLASK_FRAME, origin = HERO_SHOT_ORIGIN.alchemist;
             ctx.drawImage(SPR.unit.alchemist, f.x, f.y, f.w, f.h,
                 x + f.x - origin.x, y + f.y - origin.y, f.w, f.h);
+        } else if (p.kind == "fireball" && p.sting) {
+            // 독침 말벌의 침
+            ctx.fillStyle = "#2a2010"; ctx.fillRect(x, y, 3, 1);
+            ctx.fillStyle = "#f0d040"; ctx.fillRect(x - 1, y, 1, 1);
         } else if (p.kind == "fireball") {
             let big = p.big ? 2 : 1;
             ctx.fillStyle = "#c0392b"; ctx.fillRect(x - big, y - big, 2 * big + 1, 2 * big + 1);

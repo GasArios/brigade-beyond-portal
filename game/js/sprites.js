@@ -152,6 +152,20 @@ function makeFrame(b) {
     return { img: bToCanvas(b, false), flash: bToCanvas(b, true), dim: bToCanvas(b, "dim"), w: b.w, h: b.h };
 }
 
+// 프레임을 가로세로 절반으로 줄인다 (가장 가까운 점을 그대로 가져와 도트가 번지지 않게)
+function halfFrame(f) {
+    const w = Math.max(1, Math.ceil(f.w / 2)), h = Math.max(1, Math.ceil(f.h / 2));
+    function shrink(src) {
+        const c = document.createElement("canvas");
+        c.width = w; c.height = h;
+        const g = c.getContext("2d");
+        g.imageSmoothingEnabled = false;
+        g.drawImage(src, 0, 0, w, h);
+        return c;
+    }
+    return { img: shrink(f.img), flash: shrink(f.flash), dim: shrink(f.dim), w: w, h: h };
+}
+
 // ================================================================
 //  마물 (모두 왼쪽을 바라봄)
 // ================================================================
@@ -672,6 +686,7 @@ function loadHeroUnit(id) {
 function buildSprites() {
     SPR.enemy = buildGruntSprites();
     SPR.enemy.queen = [0, 1, 2, 3, 4, 5].map(f => makeFrame(drawQueen(f)));
+    SPR.enemy.slimelet = SPR.enemy.slime.map(halfFrame);     // 작은 슬라임 = 산성 슬라임을 반으로 줄인 그림
     SPR.unit = {};
     SPR.attackUnit = {};
     SPR.portrait = {};

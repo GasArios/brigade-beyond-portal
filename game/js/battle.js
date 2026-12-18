@@ -140,21 +140,44 @@ function spawnEnemy(u) {
         armor: def.armor * waveArmorMult(w)
     };
     e.hp = e.maxHp;
+    if (def.burrow) e.under = true;         // 땅굴 벌레: 요새 앞까지 땅속으로 온다
     if (def.air) {
         e.z = def.boss ? 0.5 : rand(0.1, 0.9);
         e.alt = def.boss ? rand(50, 58) : rand(38, 70);
         e.stopX = FORT_RIGHT + (def.ranged || 20) * rand(0.75, 1.0);
+        if (def.carry) e.stopX = FORT_RIGHT + rand(45, 75);   // 짐꾼: 짐을 떨굴 곳
     } else {
         e.z = nextSpawnZ();
         e.stopX = FORT_RIGHT + 2 + rand(0, 10);
     }
     B.enemies.push(e);
+    // 처음 보는 새 잡몹이면 한 번 알려 준다
+    if (def.tip) {
+        if (!S.seenEnemies) S.seenEnemies = {};
+        if (!S.seenEnemies[u.type]) {
+            S.seenEnemies[u.type] = 1;
+            if (typeof toast == "function") toast("새로운 적 · " + def.name + ": " + def.tip);
+        }
+    }
     if (def.boss) {
         B.boss = e;
         B.shake = Math.max(B.shake, 3);
         if (typeof onBossSpawn == "function") onBossSpawn(e);
     }
 }
+
+// 정해진 자리에 마물을 바로 만든다 (슬라임이 나뉠 때, 짐꾼이 짐을 떨굴 때)
+function spawnEnemyAt(type, squad, x, z, alt) {
+    spawnEnemy({ type: type, squad: squad });
+    let e = B.enemies[B.enemies.length - 1];
+    e.x = x; e.z = clamp(z, 0.03, 0.97);
+    e.bornT = B.waveTime - 1;               // 서서히 나타나기 없이 바로 보인다
+    if (alt > 0) { e.alt = alt; e.fallV = 0; e.falling = true; }
+    return e;
+}
+
+// 조준할 수 있는 적인가 (땅속에 있는 땅굴 벌레는 안 됨)
+function targetable(e) { return e.hp > 0 && !e.under; }
 
 // ---------- 좌표 도우미 ----------
 // 화면에서 마물의 가운데 (이펙트를 그릴 자리)
@@ -295,8 +318,47 @@ function updateEnemies(dt) {
         if (e.slowT > 0) { e.slowT -= dt; slow = 1 - e.slowAmt; }
         if (e.def.regen) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * e.def.regen * dt);
 
+        // 짐꾼이 떨군 짐: 땅에 닿을 때까지 떨어진다
+        if (e.falling) {
+            e.fallV += 260 * dt;
+            e.alt -= e.fallV * dt;
+            if (e.alt <= 0) {
+                e.alt = 0; e.falling = false;
+                let gx = projX(e.x + e.w / 2, e.z), gy = projY(e.z, 0);
+                for (let k = 0; k < 5; k++) addParticle(gx + rand(-5, 5), gy, rand(-12, 12), rand(-14, -4), rand(0.3, 0.5), "#7a6a58", 1, 0, "smoke");
+            }
+            continue;
+        }
+        // 짐을 떨군 짐꾼: 오른쪽 위로 날아가 사라진다 (처치 보상 없음)
+        if (e.leaving) {
+            e.x += e.speed * 1.6 * dt;
+            e.alt += 14 * dt;
+            e.anim += dt * 5;
+            if (e.x > Math.max(VIEW.w, ENGAGE_X) + 40) { B.enemies.splice(i, 1); i--; }
+            continue;
+        }
+        // 땅굴 벌레: 요새 앞에서 솟아난다
+        if (e.under && e.x <= FORT_RIGHT + e.def.burrow) {
+            e.under = false;
+            let gx = projX(e.x + e.w / 2, e.z), gy = projY(e.z, 0);
+            for (let k = 0; k < 10; k++) addParticle(gx + rand(-6, 6), gy, rand(-25, 25), rand(-45, -15), rand(0.4, 0.7), "#6b5440", 1, 140, "debris", null, gy);
+            B.shake = Math.max(B.shake, 1.2);
+        }
+
+        if (e.under && Math.random() < 0.35) {
+            let gx = projX(e.x + e.w / 2, e.z), gy = projY(e.z, 0);
+            addParticle(gx + rand(2, 8), gy - 1, rand(4, 14), rand(-10, -3), 0.4, "#9a8468", 1, 0, "smoke");
+        }
         if (e.x > e.stopX) {
             let sp = e.speed * slow;                // 요새까지 늘 같은 속도로 다가온다
+            // 엄니 돌격수: 요새 앞 일정 거리부터 돌진
+            if (e.def.charge && !e.charged && e.x - e.stopX < e.def.charge.dist) {
+                sp *= e.def.charge.mult;
+                if (Math.random() < 0.5) {
+                    let gx = projX(e.x + e.w, e.z), gy = projY(e.z, 0);
+                    addParticle(gx, gy - 1, rand(5, 20), rand(-8, -2), 0.35, "#8a7860", 1, 0, "smoke");
+                }
+            }
             e.x -= sp * dt;
             if (e.x < e.stopX) e.x = e.stopX;
             e.anim += dt * (e.def.air ? 5 : sp / 7);
@@ -305,6 +367,22 @@ function updateEnemies(dt) {
             e.anim += dt * (e.def.air ? 5 : 2);
             let rawDps = e.def.dps * waveDpsMult(w) * e.squad * e.dpsMult;
             let dps = rawDps * guard;
+            // 짐꾼: 짐을 떨구고 떠난다
+            if (e.def.carry) {
+                let c = e.def.carry;
+                for (let k = 0; k < c[1]; k++) spawnEnemyAt(c[0], e.squad, e.x + rand(-6, 6), e.z + rand(-0.08, 0.08), Math.max(4, e.alt - 6));
+                e.leaving = true;
+                continue;
+            }
+            // 엄니 돌격수: 처음 부딪칠 때 큰 피해 (둔화 중이면 절반)
+            if (e.def.charge && !e.charged) {
+                e.charged = true;
+                let burst = rawDps * e.def.charge.hit * (e.slowT > 0 ? 0.5 : 1);
+                if (B.phase == "fight") B.fortHp -= burst * guard;
+                B.shake = Math.max(B.shake, 2);
+                let sx = projX(FORT_RIGHT - 1, e.z), sy = projY(e.z, 6);
+                for (let k = 0; k < 8; k++) addParticle(sx, sy, rand(-40, -5), rand(-40, 0), 0.4, "#ffd27a", 1, 80, "spark");
+            }
             if (e.def.ranged) {
                 e.atkT -= dt;
                 if (e.atkT <= 0) {
@@ -315,9 +393,9 @@ function updateEnemies(dt) {
                     let ty = projY(e.z, rand(10, FOUND_H + S.floors * FLOOR_H - 6));
                     let sx0 = c.x - e.w / 2 + 2;
                     let d = Math.hypot(tx - sx0, ty - c.y);
-                    let sp = e.def.boss ? 130 : 160;
+                    let sp = e.def.boss ? 130 : (e.def.sting ? 210 : 160);
                     B.projectiles.push({ kind: "fireball", sx: sx0, sy: c.y, vx: (tx - sx0) / d * sp, vy: (ty - c.y) / d * sp,
-                                         tx: tx, dmg: rawDps * e.atkT, big: !!e.def.boss, life: 4 });
+                                         tx: tx, dmg: rawDps * e.atkT, big: !!e.def.boss, sting: !!e.def.sting, life: 4 });
                 }
             } else {
                 B.fortHp -= dps * dt;
@@ -360,7 +438,7 @@ function findTarget(px, pz, palt, range, airOK, groundOK) {
     let r2 = range * range;
     for (let i = 0; i < B.enemies.length; i++) {
         let e = B.enemies[i];
-        if (e.hp <= 0) continue;
+        if (!targetable(e)) continue;
         if (e.def.air && !airOK) continue;
         if (!e.def.air && !groundOK) continue;
         if (e.x > TARGET_MAX_X) continue;
@@ -372,9 +450,19 @@ function findTarget(px, pz, palt, range, airOK, groundOK) {
 }
 
 // ---------- 피해와 처치 ----------
+// 곡사(박격포·포격 지원·시약병) 범위 피해를 처리하는 중이면 true. 가시 껍질 거북의 정면 껍질을 넘는다
+let ARC_HIT = false;
+
 function dealDamage(e, dmg, pierce, showText, color) {
     if (e.hp <= 0) return;
     let eff = pierce ? dmg : Math.max(dmg * 0.2, dmg - e.armor);
+    if (e.def.frontShell && !ARC_HIT) {
+        eff = Math.max(dmg * 0.2, eff * e.def.frontShell);
+        if (e.flashCd <= 0) {
+            let c = enemyCenter(e);
+            addParticle(c.x - e.w / 2, c.y, rand(-20, -5), rand(-15, 5), 0.2, "#e8e0c8", 1, 0, "spark");
+        }
+    }
     e.hp -= eff;
     // 피격 번쩍임은 잠깐만 (연사에 맞아도 계속 하얗게 보이지 않게)
     if (e.flashCd <= 0) { e.flash = 0.05; e.flashCd = 0.22; }
@@ -392,8 +480,7 @@ function killEnemy(e) {
     B.goldThisWave += gold;
     S.stats.kills += e.squad;
     let c = enemyCenter(e);
-    let col = (e.type == "beast") ? "#6d4c8c" : (e.type == "armored") ? "#8ea4b3" : (e.type == "troll") ? "#6f8f5a"
-            : (e.type == "shaman") ? "#c77dff" : "#8a3b2e";
+    let col = e.def.color || "#8a3b2e";
     let floorY = projY(e.z, 0);
     for (let k = 0; k < 8; k++) addParticle(c.x, c.y, rand(-40, 40), rand(-60, -10), rand(0.3, 0.6), col, 1, 160, "debris", null, floorY);
     for (let k = 0; k < 4; k++) addParticle(c.x + rand(-4, 4), c.y + rand(-3, 3), rand(-8, 8), rand(-14, -4), rand(0.5, 0.9), "#6a5a6a", 2, 0, "smoke");
@@ -409,13 +496,20 @@ function killEnemy(e) {
     }
     let idx = B.enemies.indexOf(e);
     if (idx >= 0) B.enemies.splice(idx, 1);
+    // 산성 슬라임: 작은 슬라임으로 나뉜다
+    if (e.def.split) {
+        for (let k = 0; k < e.def.split; k++) spawnEnemyAt(e.def.splitInto, e.squad, e.x + rand(-5, 5), e.z + rand(-0.07, 0.07), 0);
+    }
 }
 
 // 범위 피해: (wx, wz) 세계 좌표 땅 위 한 점 기준. airToo 면 공중 적도 (높이는 무시)
 function splashDamage(wx, wz, radius, dmg, airToo, pierce, slow) {
+    ARC_HIT = true;
     for (let i = B.enemies.length - 1; i >= 0; i--) {
         let e = B.enemies[i];
+        if (i >= B.enemies.length) continue;          // 분열로 배열이 바뀌었을 수 있다
         if (e.def.air && !airToo) continue;
+        if (e.under) continue;
         let c = enemyWorldCenter(e);
         let r = radius + e.w * 0.3;
         if (worldDist2(c.x, c.z, 0, wx, wz, 0) <= r * r) {
@@ -423,6 +517,7 @@ function splashDamage(wx, wz, radius, dmg, airToo, pierce, slow) {
             dealDamage(e, dmg, pierce, true, slow ? "#b8f5c4" : "#ffcf8a");
         }
     }
+    ARC_HIT = false;
 }
 
 // ---------- 포대 ----------
@@ -496,7 +591,7 @@ function fireTurret(type, f, s, st, p, tw, target) {
             let next = null, bd = 50 * 50;
             for (let i = 0; i < B.enemies.length; i++) {
                 let o = B.enemies[i];
-                if (hitIds[o.id] || o.hp <= 0) continue;
+                if (hitIds[o.id] || !targetable(o)) continue;
                 let oc = enemyWorldCenter(o);
                 let d = worldDist2(oc.x, oc.z, oc.alt, wc.x, wc.z, wc.alt);
                 if (d < bd) { bd = d; next = o; }
@@ -525,7 +620,7 @@ function findStrongest(px, pz, palt, range) {
     let r2 = range * range;
     for (let i = 0; i < B.enemies.length; i++) {
         let e = B.enemies[i];
-        if (e.hp <= 0 || e.x > TARGET_MAX_X) continue;
+        if (!targetable(e) || e.x > TARGET_MAX_X) continue;
         let c = enemyWorldCenter(e);
         if (worldDist2(c.x, c.z, c.alt, px, pz, palt) > r2) continue;
         let score = e.maxHp + (e.def.boss ? 1e12 : 0);
@@ -619,7 +714,7 @@ function updateProjectiles(dt) {
             if (blend > 0.5) {
                 for (let k = 0; k < B.enemies.length; k++) {
                     let e = B.enemies[k];
-                    if (e.def.air || p.hit[e.id]) continue;
+                    if (e.def.air || p.hit[e.id] || e.under) continue;
                     if (Math.abs(e.z - p.z) > LANE_HALF) continue;
                     if (p.x >= e.x && p.x <= e.x + e.w + 4) {
                         p.hit[e.id] = true;
@@ -635,13 +730,14 @@ function updateProjectiles(dt) {
             if (p.x > p.maxX || p.sx > VIEW.w + 40) remove = true;
         } else if (p.kind == "fireball") {
             p.sx += p.vx * dt; p.sy += p.vy * dt; p.life -= dt;
-            if (Math.random() < 0.8) addParticle(p.sx, p.sy, rand(-5, 5), rand(-5, 5), 0.25, "#ff7a3c", 1, 0, "spark", "#7a2a1a");
+            if (p.sting) { if (Math.random() < 0.3) addParticle(p.sx + 2, p.sy, 0, 0, 0.15, "#c8e060", 1, 0, "spark"); }
+            else if (Math.random() < 0.8) addParticle(p.sx, p.sy, rand(-5, 5), rand(-5, 5), 0.25, "#ff7a3c", 1, 0, "spark", "#7a2a1a");
             if (p.sx <= p.tx || p.life <= 0) {
                 remove = true;
                 // 피해 감소는 맞는 순간에 한 번만 적용한다 (결계가 켜져 있으면 막힌다)
                 if (B.phase == "fight") B.fortHp -= p.dmg * fortDamageMult();
                 if (B.barrierT > 0) addParticle(p.sx, p.sy, 0, 0, 0.3, "#9cf5ea", 6, 0, "ring");
-                explosion(p.sx, p.sy, p.big ? 14 : 8, 0);
+                explosion(p.sx, p.sy, p.big ? 14 : (p.sting ? 4 : 8), 0);
             }
         } else if (p.kind == "barrage") {
             if (p.delay > 0) { p.delay -= dt; continue; }
@@ -823,7 +919,7 @@ function useSkill(id) {
 function enemyCluster() {
     let sx = 0, sz = 0, n = 0;
     for (let i = 0; i < B.enemies.length; i++) {
-        if (B.enemies[i].x > TARGET_MAX_X) continue;
+        if (B.enemies[i].x > TARGET_MAX_X || B.enemies[i].under) continue;
         sx += B.enemies[i].x; sz += B.enemies[i].z; n++;
     }
     if (n == 0) return { x: FORT_RIGHT + 90, z: 0.5 };
