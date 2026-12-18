@@ -17,20 +17,30 @@ android {
         versionName (System.getenv('GAME_VERSION') ?: "0.0.${buildNumber}")
     }
 
-    // 서명 키를 저장소에 고정해 둔다.
-    // 빌드할 때마다 키가 바뀌면 업데이트 설치가 막히고, 앱을 지웠다 다시 깔아야 해서 세이브가 날아간다.
+    // 서명 키는 저장소에 암호화된 채로만 있다 (android/keystore/brigade-release.p12.enc).
+    // GitHub에서 빌드할 때 비밀 설정 SIGNING_PASSPHRASE 로 풀어서 아래 환경 변수로 넘겨준다.
+    // 키가 바뀌면 업데이트 설치가 막혀서 앱을 지웠다 다시 깔아야 하므로, 늘 같은 키로 서명해야 한다.
+    // 환경 변수가 없는 로컬 빌드는 안드로이드 기본 디버그 키로 서명된다 (폰의 앱 위에는 설치되지 않음).
+    def signingStore = System.getenv('SIGNING_STORE_FILE')
+    def signingPassword = System.getenv('SIGNING_PASSWORD')
+
     signingConfigs {
-        debug {
-            storeFile file('../keystore/brigade-debug.jks')
-            storePassword 'brigade-debug'
-            keyAlias 'brigade'
-            keyPassword 'brigade-debug'
+        brigade {
+            if (signingStore) {
+                storeFile file(signingStore)
+                storeType 'pkcs12'
+                storePassword signingPassword
+                keyAlias 'brigade'
+                keyPassword signingPassword
+            }
         }
     }
 
     buildTypes {
         debug {
-            signingConfig signingConfigs.debug
+            if (signingStore) {
+                signingConfig signingConfigs.brigade
+            }
         }
     }
 

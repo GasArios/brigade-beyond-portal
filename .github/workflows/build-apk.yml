@@ -39,9 +39,33 @@ jobs:
           echo "GAME_VERSION=$GAME_VERSION" >> "$GITHUB_ENV"
           printf '// 버전과 빌드 번호. GitHub에서 빌드할 때 자동으로 덮어쓴다.\nvar BUILD_NUMBER = %s;\nvar GAME_VERSION = "%s";\n' "${{ github.run_number }}" "$GAME_VERSION" > game/version.js
 
+      # 저장소의 암호화된 서명 키를 비밀 설정 SIGNING_PASSPHRASE 로 풀어 임시 폴더에 둔다.
+      # 비밀 설정이 없으면 다른 키로 서명된 APK가 나가지 않도록 빌드를 멈춘다.
+      - name: 서명 키 풀기
+        env:
+          SIGNING_PASSPHRASE: ${{ secrets.SIGNING_PASSPHRASE }}
+        run: |
+          if [ -z "$SIGNING_PASSPHRASE" ]; then
+            echo "::error::저장소 Settings > Secrets and variables > Actions 에 SIGNING_PASSPHRASE 를 등록해야 빌드할 수 있어요."
+            exit 1
+          fi
+          KEY="$RUNNER_TEMP/brigade-release.p12"
+          printf '%s' "$SIGNING_PASSPHRASE" | openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 \
+            -in android/keystore/brigade-release.p12.enc -out "$KEY" -pass stdin
+          echo "SIGNING_STORE_FILE=$KEY" >> "$GITHUB_ENV"
+
       - name: APK 빌드
         working-directory: android
+        env:
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSPHRASE }}
         run: gradle assembleDebug --no-daemon --stacktrace
+
+      # 서명이 새 키로 됐는지 확인하고, 풀어 둔 키 파일은 지운다
+      - name: 서명 확인
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk | grep -i "SHA-256"
+          rm -f "$SIGNING_STORE_FILE"
 
       - name: Releases에 올리기
         env:

@@ -76,5 +76,6 @@
 (Actions 탭의 Build APK에서 Run workflow로 직접 돌릴 수도 있다.)
 빌드 번호가 버전 번호가 되므로, 새 APK는 항상 이전 것보다 높은 버전으로 설치된다.
 
-서명 키(`android/keystore/brigade-debug.jks`)는 저장소에 고정되어 있다.
-이 키가 바뀌면 업데이트 설치가 막히므로 지우거나 바꾸지 않는다.
+서명 키는 암호화된 파일(`android/keystore/brigade-release.p12.enc`)로만 저장소에 있다.
+빌드할 때 저장소 비밀 설정 `SIGNING_PASSPHRASE` 로 풀어서 쓰며, 이 비밀 설정이 없으면 빌드가 멈춘다.
+키가 바뀌면 업데이트 설치가 막히므로 지우거나 바꾸지 않는다. 자세한 내용은 [android/keystore/README.md](android/keystore/README.md).

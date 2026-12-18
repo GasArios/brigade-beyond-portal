@@ -6,3 +6,8 @@ android/local.properties
 *.iml
 .idea/
 .DS_Store
+
+# 서명 키는 암호화된 .enc 파일만 올린다
+*.jks
+*.keystore
+*.p12
