@@ -464,7 +464,7 @@ function logTabHtml() {
         h += row("현재", "웨이브 " + S.wave);
         h += row("최고 기록", "웨이브 " + S.bestWave);
         h += row("처치한 마물", fmt(S.stats.kills));
-        h += row("쓰러뜨린 여왕", S.stats.bossKills + "마리");
+        h += row("쓰러뜨린 보스", S.stats.bossKills + "마리");
         h += row("방어 실패", S.stats.fails + "번");
         h += row("플레이 시간", fmtTime(S.stats.playSec));
     }

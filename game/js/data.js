@@ -54,7 +54,7 @@ const ENEMIES = {
     troll:   { name: "트롤",        hp: 150,  speed: 10, dps: 12, armor: 1, gold: 12, regen: 0.015 },
     wyvern:  { name: "와이번",      hp: 30,   speed: 22, dps: 5,  armor: 0, gold: 7,  air: true, ranged: 95 },
     shaman:  { name: "정령 주술사", hp: 38,   speed: 12, dps: 3,  armor: 0, gold: 9,  heal: 0.04, aura: 55 },
-    queen:   { name: "와이번 여왕", hp: 1500, speed: 8,  dps: 28, armor: 2, gold: 260, steel: 25, air: true, ranged: 150, boss: true }
+    queen:   { name: "와이번 왕",   hp: 1500, speed: 8,  dps: 28, armor: 2, gold: 260, steel: 25, air: true, ranged: 150, boss: true }
 };
 
 // 웨이브가 오를수록 강해지는 배율
@@ -223,7 +223,7 @@ const STORY = {
     ]},
     before_10: { title: "하늘의 그림자", lines: [
         ["engineer", "여단장님! 에테르 계측기가 미쳐 날뛰고 있어요!"],
-        ["gunner", "하늘입니다. 와이번… 아니, 저 크기는 여왕급입니다."],
+        ["gunner", "하늘입니다. 와이번… 아니, 저 크기는 왕급입니다."],
         ["gunner", "전 포대 대공 준비. 하늘을 칠 수 있는 건 개틀링과 코일뿐이라는 걸 잊지 마십시오."]
     ]},
     before_12: { title: "수상한 연금술사", lines: [
@@ -239,10 +239,10 @@ const STORY = {
         ["alchemist", "본국은 우리를 신경 쓸 여유가 없나 봐요. 그 말은… 여기선 여단장님 말이 곧 법이라는 거네요?"],
         ["narrator", "2장 자립. 본국 보급이 끊겼다. 이제 기지 탭에서 공장을 세울 수 있다."]
     ]},
-    before_20: { title: "여왕의 짝", lines: [
-        ["engineer", "또 여왕이에요! 이번엔 더 커요!"],
-        ["gunner", "지난번 여왕의 짝인가 봅니다. 복수하러 왔군요."],
-        ["alchemist", "와이번 여왕의 비늘… 실험 재료로 딱인데. 여단장님, 최대한 예쁘게 잡아 주세요."]
+    before_20: { title: "새로운 왕", lines: [
+        ["engineer", "또 와이번 왕이에요! 이번엔 더 커요!"],
+        ["gunner", "지난번 왕이 쓰러지자 무리가 새 왕을 세운 모양입니다. 복수하러 왔군요."],
+        ["alchemist", "와이번 왕의 비늘… 실험 재료로 딱인데. 여단장님, 최대한 예쁘게 잡아 주세요."]
     ]},
     before_30: { title: "교두보 최후의 시험", lines: [
         ["gunner", "정찰 보고입니다. 이 일대 마물이 전부 모이고 있습니다."],
@@ -266,7 +266,7 @@ const STORY = {
     ]},
     marksman_join: { title: "단 한 명의 정찰대", lines: [
         ["narrator", "포탈 북쪽 숲으로 나갔던 정찰대가 돌아왔다. 대원은 단 한 명이었다."],
-        ["marksman", "정찰대 시엘 그레이. 보고합니다. 북쪽 능선에 여왕급 둥지."],
+        ["marksman", "정찰대 시엘 그레이. 보고합니다. 북쪽 능선에 왕급 둥지."],
         ["gunner", "혼자 살아 돌아왔나? 나머지 대원은?"],
         ["marksman", "제가 정찰대입니다. 처음부터 한 명이었어요."],
         ["marksman", "제일 큰 놈은 제가 맡겠습니다. 조준경에 들어온 건 놓치지 않아요."]
@@ -325,7 +325,7 @@ const OPERATIONS = [
     { id: "1-3", chapter: 1, name: "하늘의 그림자", rounds: 8, lv0: 3, step: 1, boss: true, floors: 2,
       turrets: ["gatling", "mortar"], unlocked: ["gatling"], start: { gold: 60, steel: 20, ether: 20 }, supply: 0.5, factory: false,
       join: [], before: ["before_10"], after: [],
-      brief: "마지막 라운드에 와이번 여왕이 온다. 하늘을 칠 수 있는 건 개틀링뿐이다." },
+      brief: "마지막 라운드에 와이번 왕이 온다. 하늘을 칠 수 있는 건 개틀링뿐이다." },
     { id: "1-4", chapter: 1, name: "수상한 연금술사", rounds: 9, lv0: 4, step: 1.8, boss: false, floors: 3,
       turrets: ["gatling", "mortar", "fieldgun"], unlocked: ["gatling"], start: { gold: 80, steel: 60, ether: 25 }, supply: 0.5, factory: false,
       join: ["alchemist"], before: ["before_12"], after: ["after_15"],
@@ -334,10 +334,10 @@ const OPERATIONS = [
       turrets: ["gatling", "mortar", "fieldgun"], unlocked: ["gatling"], start: { gold: 100, steel: 70, ether: 25 }, supply: 0, factory: true,
       join: ["quartermaster"], before: ["quartermaster_join"], after: [],
       brief: "보급이 끊겼다. 보급장교 한나와 함께 공장을 세우고 스스로 버텨라." },
-    { id: "2-2", chapter: 2, name: "여왕의 짝", rounds: 10, lv0: 6, step: 1.3, boss: true, floors: 3,
+    { id: "2-2", chapter: 2, name: "새로운 왕", rounds: 10, lv0: 6, step: 1.3, boss: true, floors: 3,
       turrets: ["gatling", "mortar", "fieldgun", "coil"], unlocked: ["gatling"], start: { gold: 120, steel: 80, ether: 30 }, supply: 0, factory: true,
       join: ["marksman"], before: ["marksman_join", "before_20"], after: [],
-      brief: "정찰대가 여왕급 둥지를 찾았다. 에테르 코일까지 써서 더 큰 여왕을 잡아라." },
+      brief: "정찰대가 왕급 둥지를 찾았다. 에테르 코일까지 써서 더 큰 새 왕을 잡아라." },
     { id: "2-3", chapter: 2, name: "결계", rounds: 10, lv0: 7, step: 1.5, boss: false, floors: 3,
       turrets: ["gatling", "mortar", "fieldgun", "coil"], unlocked: ["gatling"], start: { gold: 140, steel: 90, ether: 30 }, supply: 0, factory: true,
       join: ["warden"], before: ["warden_join"], after: [],
