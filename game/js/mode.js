@@ -230,7 +230,7 @@ function showTitle() {
     } else if (cleared > 0) campText = "작전 " + cleared + "/" + OPERATIONS.length + " 완수 · ★" + starSum;
 
     let h = '<div class="title-wrap">';
-    h += '<img class="t-insignia" alt="" src="art/ui/insignia.svg">';
+    h += '<img class="t-insignia" alt="" src="art/ui/controls/crest.png">';
     h += "<h1>포탈 너머의 여단장</h1>";
     h += '<div class="t-sub">아케인 · 스팀펑크 방치형 요새 방어</div>';
     h += '<div class="t-cast">';
@@ -253,7 +253,7 @@ function showOperations() {
     if (!C) C = loadCampaign();
     let starSum = 0;
     for (let k in C.stars) starSum += C.stars[k];
-    let h = '<div class="ops-wrap"><div class="ops-head"><button class="wbtn" data-act="to-title">← 처음 화면</button>' +
+    let h = '<div class="ops-wrap"><div class="ops-head"><button class="wbtn" data-act="to-title">처음 화면</button>' +
             "<b>작전 캠페인</b><span>★ " + starSum + " / " + OPERATIONS.length * 3 + "</span></div>";
     if (C.run) {
         let rop = findOperation(C.run.op);

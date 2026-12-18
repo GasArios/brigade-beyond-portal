@@ -287,6 +287,7 @@ textarea { width: 100%; height: 90px; background: #110f1d; color: var(--text); b
 .toast { background: rgba(26,21,38,.96); border: 1px solid var(--brass-d); border-radius: 16px; padding: 6px 14px; font-size: 12px; animation: tin .25s; }
 @keyframes tin { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 </style>
+<link rel="stylesheet" href="art/ui/controls.css">
 </head>
 <body>
 <div id="app">
@@ -305,9 +306,9 @@ textarea { width: 100%; height: 90px; background: #110f1d; color: var(--text); b
       <div id="bossbar" class="hidden"><div id="boss-name"></div><div id="boss-track"><div id="boss-fill"></div></div></div>
     </div>
     <div id="hud-btns">
-      <button class="hbtn" id="btn-speed">×1</button>
-      <button class="hbtn" id="btn-auto">자동</button>
-      <button class="hbtn" id="btn-panel">접기</button>
+      <button class="hbtn" id="btn-speed" aria-label="전투 속도 1배">×1</button>
+      <button class="hbtn" id="btn-auto" aria-pressed="false">자동</button>
+      <button class="hbtn" id="btn-panel" aria-controls="panel" aria-expanded="true">접기</button>
     </div>
     <div id="banner"></div>
     <button id="btn-start" class="hidden">웨이브 시작</button>

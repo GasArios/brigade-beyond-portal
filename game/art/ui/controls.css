@@ -1,0 +1,230 @@
+/* 포탈 너머의 여단장 · 버튼과 조작부
+   PNG 가운데 1px만 늘린다. 외곽을 포함한 그림을 그리되 클릭 영역과 DOM은 그대로 쓴다. */
+:root {
+  --plate: url(controls/steel.png); --pressed: url(controls/steel-down.png);
+  --edge: 13; --cap: 13px;
+}
+button { touch-action: manipulation; font-variant-numeric: tabular-nums; }
+button:focus-visible { outline: 2px solid #b4ffe8; outline-offset: 1px; }
+button:disabled { cursor: default; }
+#tabs button, #tabs button.on, #btn-start, .hbtn, .tog, .wbtn, .wbtn.go, .wbtn.danger,
+.buy, .buy.no, .buy.max, .mode-card, .op-card, .op-card.cleared, .resume-card, .slot,
+.spot, .pick, .dlg .nav button, .art-cover span, .art-view span {
+  background: none; border: 0 solid transparent; border-radius: 0; box-shadow: none;
+  border-image: var(--down, var(--plate)) var(--edge) fill / var(--cap) stretch;
+  image-rendering: pixelated;
+}
+button:enabled:active:not(.no):not(.locked):not(.art-view):not(.art-cover) {
+  --down: var(--pressed);
+}
+button img.custom { image-rendering: auto; }
+button:enabled:active:not(.no):not(.locked) { filter: brightness(.92); }
+#tabs button, .hbtn, .tog, .wbtn, .buy, #btn-start {
+  font-weight: 700; text-shadow: 0 1px #140f21;
+}
+.hbtn.on, .tog.on, .spot.cur, .pick.cur, .resume-card, .op-card:not(.locked):not(.cleared) {
+  --plate: url(controls/live.png); --pressed: url(controls/live-down.png); color: #adffeb;
+}
+.buy, .op-card.cleared {
+  --plate: url(controls/brass.png); --pressed: url(controls/brass-down.png);
+}
+.buy[data-act=hfloor] {
+  --plate: url(controls/steel.png); --pressed: url(controls/steel-down.png); color: #fff1dc;
+}
+#tabs button.on, .mode-card[data-act=m-camp] {
+  --plate: url(controls/select.png); --pressed: url(controls/select-down.png);
+}
+.wbtn.danger {
+  --plate: url(controls/danger.png); --pressed: url(controls/danger-down.png); color: #ffe1cd;
+}
+#btn-start, .wbtn.go, .wbtn[data-act=op-go], .wbtn[data-act=do-import] {
+  --edge: 16; --cap: 16px; --plate: url(controls/order.png); --pressed: url(controls/order-down.png);
+  color: #fff9d9;
+}
+.slot:not(.filled) {
+  --plate: url(controls/slot.png); --pressed: url(controls/slot-down.png);
+}
+.buy.no, .buy.max, .op-card.locked, #panel.fight-lock .buy {
+  --plate: url(controls/mute.png); --pressed: var(--plate); color: #c3b6c9; text-shadow: none;
+}
+.mode-card[data-act=m-inf], .brief, .sheet:not(.art-sheet) {
+  --plate: url(controls/panel.png); --pressed: url(controls/panel-down.png);
+  --edge: 18; --cap: 18px;
+}
+.brief, #modal .sheet:not(.art-sheet) {
+  background: none; border: none; border-radius: 0;
+  border-image: var(--plate) 18 fill / 18px stretch;
+}
+/* 팝업 안의 버튼에는 패널 변수를 상속하지 않는다. */
+:where(.brief, .sheet) :where(button) {
+  --edge: 13; --cap: 13px;
+  --plate: url(controls/steel.png); --pressed: url(controls/steel-down.png);
+}
+
+/* 전투 조작부. 텍스트 노드를 교체해도 그림은 유지된다. */
+#hud-btns { gap: 3px; }
+.hbtn { height: 40px; padding: 0 9px 2px; min-width: 46px; white-space: nowrap; }
+#skills { top: 51px; }
+#hud { width: min(42%, 190px); }
+#fort-bar { border-radius: 0; height: 16px; border-color: #201624; box-shadow: 0 0 0 1px #a16a3d; }
+#fort-text { line-height: 14px; color: #fff9da; text-shadow: 1px 1px #37202c,-1px -1px #37202c,1px -1px #37202c,-1px 1px #37202c; }
+#fort-fill:not(.low) { background: linear-gradient(#ffe198 0 15%,#d79540 15% 72%,#975029 72%); }
+#btn-start {
+  display: flex; justify-content: center; align-items: center; gap: 6px;
+  width: max-content; min-height: 48px; max-width: calc(100% - 12px); padding: 9px 14px 11px;
+  font-size: 14px; text-shadow: 0 2px #113346; white-space: normal; word-break: keep-all;
+}
+#btn-start::before, #btn-start::after {
+  content: ""; width: 36px; height: 24px; flex: none; background: center / contain no-repeat url(controls/wing.png);
+}
+#btn-start::after { transform: scaleX(-1); }
+.hbtn::before, .buy::before, .tog::before, .wbtn::before, .dlg .nav button::before,
+.art-cover span::before, .op-card:is(.locked, .cleared) .op-id::before {
+  content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 4px;
+  background: var(--sign) center / contain no-repeat; vertical-align: -2px;
+}
+#btn-speed { --sign: url(controls/fast.png); }
+#btn-auto { --sign: url(controls/manual.png); }
+#btn-auto.on { --sign: url(controls/auto.png); }
+#btn-panel { --sign: url(controls/fold.png); }
+#btn-panel[aria-expanded=false] { --sign: url(controls/open.png); }
+@media (min-aspect-ratio: 7/5) {
+  #btn-panel::before { transform: rotate(-90deg); }
+}
+@media (max-width: 374px) {
+  .hbtn { padding-inline: 7px; min-width: 42px; }
+  #hud { width: min(40%, calc(100% - 188px)); }
+  #btn-start { font-size: 13px; padding-inline: 10px; gap: 4px; }
+  #btn-start::before, #btn-start::after { width: 18px; height: 12px; }
+}
+@media (max-width: 314px) {
+  #hud { width: calc(100% - 155px); }
+  .hbtn::before { display: none; }
+  #btn-start::before, #btn-start::after { display: none; }
+}
+@media (max-height: 420px) {
+  .hbtn { height: 36px; }
+  #skills { top: 46px; }
+  #btn-start { bottom: 7px; min-height: 42px; padding-block: 7px 9px; }
+}
+/* 20 × 20 흉상은 원래의 2배. 22 × 22 테두리는 바깥 2px부터 덮는다. */
+.skill, .skill.ready, .skill.cooling {
+  border-radius: 0; border: none; background: none; box-shadow: none; image-rendering: pixelated;
+}
+.skill canvas { margin: 2px; background: #332c47; }
+.skill.ready canvas { background: #473044; }
+.skill::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: url(controls/standby.png) no-repeat center / 44px 44px;
+}
+.skill.ready::after { background-image: url(controls/ready.png); }
+.skill.cooling::after {
+  background-image: url(controls/cooldown.png); content: attr(data-left);
+  color: white; font-size: 15px; font-weight: 800; line-height: 44px;
+  text-align: center; text-shadow: 0 2px #130f1e,1px 0 #130f1e,-1px 0 #130f1e;
+}
+.skill .cdv { inset: 0 2px auto; }
+.skill:active canvas { transform: translateY(1px); }
+@media (prefers-reduced-motion: reduce) { .skill.flash { animation: none; } }
+
+/* 정비창. 가로 화면에서도 기준은 뷰포트가 아니라 정비창의 실제 너비다. */
+#panel { container-type: inline-size; }
+#tabs { padding: 4px; gap: 2px; background: #130f1e; }
+#tabs button {
+  min-width: 0; min-height: 44px; display: flex; align-items: center; justify-content: center;
+  gap: 4px; padding: 4px 0 6px; color: #e2d8e3;
+}
+#tabs button::before { content: ""; flex: none; width: 32px; height: 32px; background: var(--tab-art) center / contain no-repeat; }
+#tabs [data-tab=turret] { --tab-art: url(controls/battery.png); }
+#tabs [data-tab=hero] { --tab-art: url(controls/officer.png); }
+#tabs [data-tab=base] { --tab-art: url(controls/stronghold.png); }
+#tabs [data-tab=log] { --tab-art: url(controls/journal.png); }
+#tabs button.on { color: #ffe396; }
+#tab-body .card { border-radius: 1px; }
+#tab-body .sec { flex-wrap: wrap; column-gap: 6px; }
+.slot, .spot { min-width: 0; padding-inline: 8px; color: #eee6da; }
+.slot { min-height: 44px; }
+.slot .sp { background: #241c32; color: #deccbc; border-radius: 0; }
+.hchip { width: 38px; height: 40px; border-radius: 0; border: 2px solid #695970; }
+.hplus { font-size: 0; background: url(controls/plus.png) center / 24px 24px no-repeat; image-rendering: pixelated; }
+.buy { padding: 6px 9px 8px; min-width: 80px; min-height: 44px; max-width: 120px; --sign: url(controls/up.png); }
+.hero-btns { flex: none; }
+.buy .cost { display: inline-block; white-space: nowrap; }
+.buy[data-act=hfloor] { --sign: url(controls/swap.png); }
+.buy[data-act=tunlock] { --sign: url(controls/unlock.png); }
+.buy[data-act=floor], .buy[data-act=factory] { --sign: url(controls/build.png); }
+.buy.max { --sign: url(controls/tick.png); }
+.buy.no::before, .buy.no img { filter: grayscale(1); }
+.card.locked { opacity: 1; }
+.card.locked > :not(button) { opacity: .72; }
+#panel.fight-lock .buy { opacity: .8; --sign: url(controls/lock.png); }
+@container (max-width: 346px) {
+  #tabs button { font-size: 12px; gap: 3px; }
+  #tabs button::before { width: 16px; height: 16px; }
+  .floor-row { gap: 3px; }
+  .floor-name { width: 22px; }
+  .slot { padding-inline: 5px; gap: 2px; }
+  .hchip { width: 33px; height: 40px; }
+  .buy { padding-inline: 7px; max-width: 102px; }
+}
+@container (max-width: 288px) {
+  .slot img { display: none; }
+  .slot { font-size: 11px; }
+  .slot .sp { min-width: 12px; padding-inline: 1px; }
+  .hchip { width: 30px; }
+  .card { gap: 5px; padding-inline: 5px; }
+  .hero-card .portrait-thumb { width: 44px; height: 60px; }
+  .buy { min-width: 72px; max-width: 82px; padding-inline: 5px; }
+  .buy[data-act=hfloor]::before { display: none; }
+}
+
+/* 작전 선택과 설정. 색뿐 아니라 모양과 기존 문구로도 상태를 표시한다. */
+.t-insignia { image-rendering: pixelated; width: 102px; height: 50px; }
+.t-cast { max-width: 100%; }
+.t-unit { min-width: 0; height: auto; aspect-ratio: 1; }
+.mode-card {
+  display: grid; grid-template-columns: 48px minmax(0,1fr); grid-template-rows: auto 1fr auto;
+  gap: 4px 12px; padding: 16px 17px 18px; align-items: start;
+}
+.mode-card::before {
+  grid-column: 1; grid-row: 1/4; content: ""; width: 48px; height: 48px; align-self: center;
+  background: center / contain no-repeat url(controls/portal.png);
+}
+.mode-card[data-act=m-camp]::before { background-image: url(controls/campaign.png); }
+.mode-card b, .mode-card span, .mode-card em { grid-column: 2; }
+.mode-card em::after { content: ""; display: inline-block; width: 12px; height: 12px; background: center / contain no-repeat url(controls/next.png); vertical-align: -2px; margin-left: 3px; }
+.mode-card[data-act=m-camp] b { color: #ffe09e; }
+.mode-card[data-act=m-camp] span { color: #f8e8d5; }
+.t-foot { color: #ae9aae; }
+.op-card { padding: 11px 12px 13px; }
+.op-card.locked, .ch.locked { opacity: 1; }
+.op-card.locked .op-id, .op-card.locked .op-meta { color: #bbb0c6; }
+.op-card.locked .op-id { --sign: url(controls/lock.png); }
+.op-card.cleared .op-id { --sign: url(controls/star.png); color: #ffe39e; }
+.op-card.cleared .op-meta { color: #f1d4be; }
+.brief, #modal .sheet:not(.art-sheet) { padding: 17px; }
+.wbtn, .tog, .dlg .nav button {
+  min-height: 42px; padding: 7px 13px 9px; --sign: url(controls/next.png);
+}
+.wbtn { color: #fff0d4; }
+.wbtn.danger { --sign: url(controls/warning.png); }
+.wbtn:is(.go,[data-act=op-go]) { --sign: url(controls/battle.png); }
+.wbtn[data-act=to-title] { --sign: url(controls/home.png); }
+.ops-head .wbtn[data-act=to-title] { --sign: url(controls/back.png); }
+.wbtn[data-act=op-list], .wbtn[data-act=replay] { --sign: url(controls/journal.png); }
+.wbtn:is([data-act=op-list],[data-act=replay])::before { width: 16px; height: 16px; vertical-align: -3px; }
+.wbtn[data-act=export] { --sign: url(controls/save.png); }
+.wbtn:is([data-act=import],[data-act=do-import]) { --sign: url(controls/load.png); }
+.wbtn[data-act=copy] { --sign: url(controls/copy.png); }
+.wbtn:is([data-act=close],[data-act=brief-close]) { --sign: url(controls/cross.png); }
+.wbtn[data-act=illust], .art-cover span { --sign: url(controls/zoom.png); }
+.wbtn[data-act=illust-reset] { --sign: url(controls/back.png); }
+.tog { --sign: url(controls/off.png); }
+.tog.on { --sign: url(controls/on.png); }
+.dlg .nav button { color: #ded8e5; min-height: 36px; padding-inline: 9px; --sign: url(controls/fast.png); }
+.art-cover span { padding: 7px 9px 9px; }
+.pick { padding: 10px; }
+.pick.cur::after, .spot.cur::after {
+  content: ""; flex: none; width: 12px; height: 12px; margin-left: auto;
+  background: center / contain no-repeat url(controls/tick.png);
+}
