@@ -92,6 +92,7 @@ function initUI() {
 function setCollapsed(c) {
     S.settings.collapsed = c;
     if (c) EL["app"].classList.add("collapsed"); else EL["app"].classList.remove("collapsed");
+    EL["btn-panel"].setAttribute("aria-expanded", String(!c));
     EL["btn-panel"].textContent = c ? "펼치기" : "접기";
 }
 
@@ -131,9 +132,17 @@ function updateHUD() {
         EL["boss-fill"].style.width = (clamp(B.boss.hp / B.boss.maxHp, 0, 1) * 100).toFixed(1) + "%";
     } else EL["bossbar"].classList.add("hidden");
 
-    EL["btn-speed"].textContent = "×" + S.settings.speed;
+    let speedLabel = "×" + S.settings.speed;
+    if (EL["btn-speed"].textContent != speedLabel) {
+        EL["btn-speed"].textContent = speedLabel;
+        EL["btn-speed"].setAttribute("aria-label", "전투 속도 " + S.settings.speed + "배");
+    }
     if (S.settings.speed > 1) EL["btn-speed"].classList.add("on"); else EL["btn-speed"].classList.remove("on");
-    EL["btn-auto"].textContent = S.settings.auto ? "▶▶ 자동" : "▶ 수동";
+    let autoLabel = S.settings.auto ? "자동" : "수동";
+    if (EL["btn-auto"].textContent != autoLabel || EL["btn-auto"].getAttribute("aria-pressed") != String(S.settings.auto)) {
+        EL["btn-auto"].textContent = autoLabel;
+        EL["btn-auto"].setAttribute("aria-pressed", String(S.settings.auto));
+    }
     if (S.settings.auto) EL["btn-auto"].classList.add("on"); else EL["btn-auto"].classList.remove("on");
 
     // 정비 시간에는 시작 버튼이 늘 보인다. 자동 진행이면 남은 초를 함께 보여 준다
@@ -141,8 +150,7 @@ function updateHUD() {
     if (showStart) {
         EL["btn-start"].classList.remove("hidden");
         let label = waveWord() + " " + S.wave + (MODE == "camp" ? "/" + OP.rounds : "") + " 시작";
-        if (S.settings.auto) label = Math.max(1, Math.ceil(B.timer)) + "초 뒤 " + label + " ▶";
-        else label += " ▶";
+        if (S.settings.auto) label = Math.max(1, Math.ceil(B.timer)) + "초 뒤 " + label;
         if (EL["btn-start"].textContent != label) EL["btn-start"].textContent = label;
     } else EL["btn-start"].classList.add("hidden");
 
@@ -219,6 +227,8 @@ function updateSkillButtons() {
         b.dataset.cool = p > 0 ? "1" : "0";
         b.classList.toggle("ready", ready);
         b.classList.toggle("cooling", p > 0);
+        let left = p > 0 ? String(Math.ceil(cd)) : "";
+        if (b.dataset.left !== left) b.dataset.left = left;
     }
 }
 
@@ -236,7 +246,11 @@ function modeLabel() {
 function refreshTab(force) {
     let tab = S.settings.tab;
     let btns = document.querySelectorAll("#tabs button");
-    for (let i = 0; i < btns.length; i++) btns[i].classList.toggle("on", btns[i].getAttribute("data-tab") == tab);
+    for (let i = 0; i < btns.length; i++) {
+        let selected = btns[i].getAttribute("data-tab") == tab;
+        btns[i].classList.toggle("on", selected);
+        if (btns[i].getAttribute("aria-pressed") != String(selected)) btns[i].setAttribute("aria-pressed", String(selected));
+    }
     let html = "";
     if (tab == "turret") html = turretTabHtml();
     else if (tab == "hero") html = heroTabHtml();
@@ -252,9 +266,9 @@ function refreshTab(force) {
 
 function costHtml(cost) {
     let s = "";
-    if (cost.gold)  s += '<img class="px" src="' + SPR.icon.gold + '"> ' + fmt(cost.gold) + " ";
-    if (cost.steel) s += '<img class="px" src="' + SPR.icon.steel + '"> ' + fmt(cost.steel) + " ";
-    if (cost.ether) s += '<img class="px" src="' + SPR.icon.ether + '"> ' + fmt(cost.ether);
+    if (cost.gold)  s += '<span class="cost"><img class="px" alt="금" src="' + SPR.icon.gold + '"> ' + fmt(cost.gold) + "</span> ";
+    if (cost.steel) s += '<span class="cost"><img class="px" alt="강철" src="' + SPR.icon.steel + '"> ' + fmt(cost.steel) + "</span> ";
+    if (cost.ether) s += '<span class="cost"><img class="px" alt="에테르" src="' + SPR.icon.ether + '"> ' + fmt(cost.ether) + "</span> ";
     return s;
 }
 function canPay(cost) {
@@ -422,9 +436,9 @@ function baseTabHtml() {
         h += '<div class="card"><div class="info"><span class="name">' + S.floors + "층 → " + (S.floors + 1) + '층</span><div class="desc">포대 칸 2개와 영웅 자리 2개가 늘어난다.</div></div>' +
              buyBtn("floor", "", "증축", floorCost(S.floors + 1)) + "</div>";
     } else if (floorCap() < MAX_FLOORS) {
-        h += '<div class="card"><div class="info"><span class="name">' + S.floors + '층 요새</span><div class="desc">이 작전의 증축 한도예요.</div></div><button class="buy max">한도</button></div>';
+        h += '<div class="card"><div class="info"><span class="name">' + S.floors + '층 요새</span><div class="desc">이 작전의 증축 한도예요.</div></div><button class="buy max" disabled>한도</button></div>';
     } else {
-        h += '<div class="card"><div class="info"><span class="name">3층 요새</span><div class="desc">지금 버전의 최대 높이예요. 더 높은 증축은 3장에서.</div></div><button class="buy max">최대</button></div>';
+        h += '<div class="card"><div class="info"><span class="name">3층 요새</span><div class="desc">지금 버전의 최대 높이예요. 더 높은 증축은 3장에서.</div></div><button class="buy max" disabled>최대</button></div>';
     }
     let sup = supplyBonus();
     h += '<div class="sec">본국 보급</div><div class="hint">' +
@@ -475,7 +489,7 @@ function logTabHtml() {
     return h;
 }
 function row(a, b) { return '<div class="row"><span>' + a + "</span><span>" + b + "</span></div>"; }
-function tog(key, label, on) { return '<button class="tog' + (on ? " on" : "") + '" data-act="toggle" data-arg="' + key + '">' + label + " " + (on ? "켜짐" : "꺼짐") + "</button>"; }
+function tog(key, label, on) { return '<button class="tog' + (on ? " on" : "") + '" data-act="toggle" aria-pressed="' + on + '" data-arg="' + key + '">' + label + " " + (on ? "켜짐" : "꺼짐") + "</button>"; }
 
 // ================================================================
 //  버튼 동작
