@@ -245,6 +245,35 @@ function buildBackground() {
         if (srnd() < 0.4) ctx.fillRect(x + 1, y - 2, 1, 2);
     }
 
+    // 앞쪽 흙: 세로 화면에서 정비창이 숨으면 보이는 땅 아래쪽.
+    // 아래(카메라 쪽)로 갈수록 어두워지고, 돌과 풀은 가까울수록 크다.
+    const fg = g + 3;
+    if (h - fg > 8) {
+        for (let y = fg; y < h; y++) {
+            let k = (y - fg) / (h - fg);
+            ctx.fillStyle = "#211812";
+            for (let x = 0; x < w; x++) {
+                if (k * 0.85 > (BAYER4[(y & 3) * 4 + (x & 3)] + 0.5) / 16) ctx.fillRect(x, y, 1, 1);
+            }
+        }
+        srand(123);
+        for (let k = 0; k < w * 0.06; k++) {
+            let x = Math.floor(srnd() * w), y = fg + 2 + Math.floor(srnd() * (h - fg - 4));
+            let s = 2 + Math.floor((y - fg) / (h - fg) * 5);           // 가까울수록 큰 돌
+            ctx.fillStyle = "#1a120d"; ctx.fillRect(x, y + 1, s + 1, Math.ceil(s / 2));
+            ctx.fillStyle = "#4a3a2e"; ctx.fillRect(x, y, s, Math.ceil(s / 2));
+            ctx.fillStyle = "#6e5b4a"; ctx.fillRect(x, y, Math.ceil(s / 2), 1);
+        }
+        for (let k = 0; k < w * 0.12; k++) {
+            let x = Math.floor(srnd() * w), y = fg + 3 + Math.floor(srnd() * (h - fg - 3));
+            let tall = 2 + Math.floor((y - fg) / (h - fg) * 4);        // 가까울수록 긴 풀
+            ctx.fillStyle = srnd() < 0.5 ? "#4e6b3a" : "#3c5530";
+            ctx.fillRect(x, y - tall, 1, tall);
+            ctx.fillRect(x + 2, y - tall + 1, 1, tall - 1);
+            if (srnd() < 0.5) ctx.fillRect(x - 1, y - tall + 2, 1, tall - 2);
+        }
+    }
+
     buildPortal();
 }
 

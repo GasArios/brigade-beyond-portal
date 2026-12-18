@@ -21,25 +21,32 @@ img.px { image-rendering: pixelated; }
 .hidden { display: none !important; }
 
 /* ---------- 전체 배치: 분할 화면(기본) = 위아래 ---------- */
+/* 전장은 늘 같은 크기로 화면을 채우고, 정비창은 그 위에 반투명하게 겹쳐 뜬다.
+   정비창을 열고 닫아도 (전투 중 숨김 포함) 전장 크기는 바뀌지 않는다.
+   세로 화면: 아래 40%에 정비창. 땅은 정비창 바로 위에 오도록 main.js 에서 맞춘다. */
 #app { position: fixed; inset: 0; display: grid;
   grid-template-rows: auto minmax(0, 1.5fr) minmax(0, 1fr);
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "top" "field" "panel"; }
-#app.collapsed, #app.fight-hide { grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "top" "field"; }
+  grid-template-columns: minmax(0, 1fr); }
+#topbar { grid-row: 1; grid-column: 1; }
+#field { grid-row: 2 / 4; grid-column: 1; }
+#panel { grid-row: 3; grid-column: 1; z-index: 4; }
 #app.collapsed #panel, #app.fight-hide #panel, #app.fight-hide #btn-panel { display: none; }
+#btn-start { bottom: calc(40% + 10px) !important; }
 
-/* ---------- 전체 가로 화면 = 좌우 ---------- */
+/* ---------- 전체 가로 화면 = 오른쪽에 자원 줄과 정비창 ---------- */
 @media (min-aspect-ratio: 7/5) {
-  #app { grid-template-columns: minmax(0, 1.9fr) minmax(230px, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    grid-template-areas: "field top" "field panel"; }
-  #app.collapsed, #app.fight-hide { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
-    grid-template-areas: "top" "field"; }
-  #field { border-right: 1px solid var(--line); }
+  #app { grid-template-columns: minmax(0, 1.9fr) minmax(230px, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  #topbar { grid-row: 1; grid-column: 2; z-index: 5; background: rgba(17,15,29,.9); }
+  #field { grid-row: 1 / 3; grid-column: 1 / 3; }
+  #panel { grid-row: 2; grid-column: 2; border-left: 1px solid var(--line); }
+  /* 전장 위 단추들은 오른쪽 기둥(자원 줄·정비창) 왼쪽에 둔다 */
+  #hud-btns, #skills { right: calc(max(230px, 34.483%) + 6px) !important; }
+  #btn-start { left: calc((100% - max(230px, 34.483%)) / 2) !important; bottom: 14px !important; }
+  #banner { right: max(230px, 34.483%); }
 }
 
 /* ---------- 자원 줄 ---------- */
-#topbar { grid-area: top; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; padding: 5px 10px;
+#topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; padding: 5px 10px;
   background: #110f1d; border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden; }
 .res { display: flex; align-items: center; gap: 4px; }
 .res img { width: 15px; height: 15px; }
@@ -48,7 +55,7 @@ img.px { image-rendering: pixelated; }
 #wave-label { margin-left: auto; color: var(--brass); font-size: 12px; }
 
 /* ---------- 전장 ---------- */
-#field { grid-area: field; position: relative; overflow: hidden; background: #100b22; }
+#field { position: relative; overflow: hidden; background: #100b22; }
 #cv { position: absolute; left: 0; bottom: 0; image-rendering: pixelated; }
 #hud { position: absolute; left: 6px; top: 6px; width: min(46%, 190px); pointer-events: none; }
 #fort-bar { position: relative; height: 14px; background: #241a14; border: 1px solid #5a4530; border-radius: 3px; overflow: hidden; }
@@ -89,7 +96,8 @@ img.px { image-rendering: pixelated; }
 #btn-reopen { position: absolute; left: 6px; bottom: 8px; }
 
 /* ---------- 관리 패널 ---------- */
-#panel { grid-area: panel; display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-top: 1px solid var(--line); }
+#panel { display: flex; flex-direction: column; min-height: 0; background: rgba(22,17,33,.74); border-top: 1px solid var(--line);
+  -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); box-shadow: 0 -6px 14px rgba(0,0,0,.3); }
 @media (min-aspect-ratio: 7/5) { #panel { border-top: none; } }
 #tabs { display: flex; border-bottom: 1px solid var(--line); flex-shrink: 0; }
 #tabs button { flex: 1; padding: 8px 0; color: var(--muted); font-weight: 600; border-bottom: 2px solid transparent; }

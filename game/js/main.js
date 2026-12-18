@@ -7,6 +7,7 @@
 
 const STEP = 1 / 60;          // 전투 계산 간격 (초)
 const BASE_LOGICAL_H = 196;   // 전장 도트 해상도의 기준 세로 크기
+const PANEL_ROW_FRAC = 0.4;    // 세로 화면에서 정비창이 덮는 전장 아래쪽 비율 (index.html 의 1.5fr : 1fr)
 
 let ctx = null;
 let lastTime = 0;
@@ -20,15 +21,18 @@ function resizeView() {
     const dpr = window.devicePixelRatio || 1;
     let pw = Math.max(1, Math.floor(field.clientWidth * dpr));
     let ph = Math.max(1, Math.floor(field.clientHeight * dpr));
-    let scale = Math.max(1, Math.floor(ph / BASE_LOGICAL_H));
-    // 전투 중 정비창이 숨어서 전장이 커졌을 때는 배율을 그대로 두고 보이는 범위만 넓힌다
-    if (VIEW.scale && EL["app"].classList.contains("fight-hide")) scale = VIEW.scale;
+    // 전장은 정비창 뒤까지 화면 전체를 쓰고, 땅은 늘 맨 아래에 있다.
+    // 세로 화면의 배율은 정비창이 덮지 않는 위 60%를 기준으로 잡아서, 전장 폭이 예전보다 좁아지지 않게 한다.
+    let wide = window.matchMedia("(min-aspect-ratio: 7/5)").matches;
+    let open = wide ? 1 : 1 - PANEL_ROW_FRAC;
+    let scale = Math.max(1, Math.floor(ph * open / BASE_LOGICAL_H));
     let lw = Math.floor(pw / scale), lh = Math.floor(ph / scale);
-    if (lw == VIEW.w && lh == VIEW.h && scale == VIEW.scale) return;
+    let ground = lh - 12;                               // 깊이 띠의 맨 앞 땅 선
+    if (lw == VIEW.w && lh == VIEW.h && scale == VIEW.scale && ground == VIEW.ground) return;
 
     let oldGround = VIEW.ground;
     VIEW.w = lw; VIEW.h = lh; VIEW.scale = scale;
-    VIEW.ground = lh - 12;          // 깊이 띠의 맨 앞 땅 선
+    VIEW.ground = ground;
     // 이미 있는 적과 이펙트도 새 땅 높이에 맞춰 옮긴다
     let dy = VIEW.ground - oldGround;
     if (B && dy != 0) {
