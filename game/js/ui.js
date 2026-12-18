@@ -20,7 +20,7 @@ function $(id) { return document.getElementById(id); }
 function initUI() {
     const ids = ["app", "field", "cv", "v-gold", "v-steel", "v-ether", "v-ether-rate", "wave-label", "fort-fill", "fort-text",
                  "enemy-left", "btn-speed", "btn-auto", "btn-panel", "bossbar", "boss-name", "boss-fill", "banner",
-                 "btn-start", "skills", "tab-body", "modal", "story", "toast", "file-input"];
+                 "btn-start", "skills", "tab-body", "modal", "story", "toast", "file-input", "panel", "lock-note"];
     for (let i = 0; i < ids.length; i++) EL[ids[i]] = $(ids[i]);
 
     $("ico-gold").src = SPR.icon.gold;
@@ -58,7 +58,9 @@ function initUI() {
     });
     EL["btn-auto"].addEventListener("click", function () {
         S.settings.auto = !S.settings.auto;
-        toast(S.settings.auto ? "자동 진행 켜짐: 웨이브가 계속 이어집니다" : "자동 진행 꺼짐: 웨이브를 직접 시작합니다");
+        if (S.settings.auto && B.phase == "prep") B.timer = PREP_AUTO_SEC;
+        toast(S.settings.auto ? "자동 진행 켜짐: " + PREP_AUTO_SEC + "초 정비 뒤 다음 " + waveWord() + "로 넘어가요"
+                              : "자동 진행 꺼짐: 정비가 끝나면 직접 시작해요");
         updateHUD();
     });
     EL["btn-panel"].addEventListener("click", function () { setCollapsed(!S.settings.collapsed); });
@@ -119,7 +121,7 @@ function updateHUD() {
     for (let i = 0; i < B.spawnQueue.length; i++) squads += B.spawnQueue[i].squad;
     for (let i = 0; i < B.enemies.length; i++) squads += B.enemies[i].squad;
     if (B.phase == "fight") EL["enemy-left"].textContent = "남은 적 " + fmt(squads);
-    else if (B.phase == "prep") EL["enemy-left"].textContent = (MODE == "camp" ? "다음 라운드 준비 중" : "다음 웨이브 준비 중");
+    else if (B.phase == "prep") EL["enemy-left"].textContent = "정비 시간";
     else if (B.phase == "done") EL["enemy-left"].textContent = "작전 종료";
     else EL["enemy-left"].textContent = "";
 
@@ -131,11 +133,23 @@ function updateHUD() {
 
     EL["btn-speed"].textContent = "×" + S.settings.speed;
     if (S.settings.speed > 1) EL["btn-speed"].classList.add("on"); else EL["btn-speed"].classList.remove("on");
-    EL["btn-auto"].textContent = S.settings.auto ? "자동" : "수동";
+    EL["btn-auto"].textContent = S.settings.auto ? "▶▶ 자동" : "▶ 수동";
     if (S.settings.auto) EL["btn-auto"].classList.add("on"); else EL["btn-auto"].classList.remove("on");
 
-    let showStart = (B.phase == "prep" && !S.settings.auto);
-    if (showStart) EL["btn-start"].classList.remove("hidden"); else EL["btn-start"].classList.add("hidden");
+    // 정비 시간에는 시작 버튼이 늘 보인다. 자동 진행이면 남은 초를 함께 보여 준다
+    let showStart = (B.phase == "prep");
+    if (showStart) {
+        EL["btn-start"].classList.remove("hidden");
+        let label = waveWord() + " " + S.wave + (MODE == "camp" ? "/" + OP.rounds : "") + " 시작";
+        if (S.settings.auto) label = Math.max(1, Math.ceil(B.timer)) + "초 뒤 " + label + " ▶";
+        else label += " ▶";
+        if (EL["btn-start"].textContent != label) EL["btn-start"].textContent = label;
+    } else EL["btn-start"].classList.add("hidden");
+
+    // 전투 중에는 강화·배치를 잠근다
+    let lock = (B.phase == "fight");
+    EL["panel"].classList.toggle("fight-lock", lock);
+    EL["lock-note"].classList.toggle("hidden", !lock);
 
     updateSkillButtons();
 }
@@ -463,8 +477,18 @@ function tog(key, label, on) { return '<button class="tog' + (on ? " on" : "") +
 // ================================================================
 //  버튼 동작
 // ================================================================
+// 전투 중에는 쓸 수 없는 정비 동작 (강화, 해금, 배치, 증축)
+const FIGHT_LOCKED_ACTS = ["tup", "tunlock", "slot", "setslot", "hup", "hfloor", "hspot", "sethpos", "clearspot",
+                           "wall", "engine", "factory", "floor"];
+
+function waveWord() { return MODE == "camp" ? "라운드" : "웨이브"; }
+
 function handleAction(act, el) {
     let arg = el.getAttribute("data-arg");
+    if (B.phase == "fight" && FIGHT_LOCKED_ACTS.indexOf(act) >= 0) {
+        toast("전투 중에는 정비할 수 없어요. " + waveWord() + "가 끝나면 강화하세요");
+        return;
+    }
     switch (act) {
     case "tup": {
         if (pay(turretCost(arg))) { S.turretLv[arg]++; afterBuy(); }

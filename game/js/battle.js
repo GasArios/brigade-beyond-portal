@@ -18,24 +18,16 @@
 let S = null;
 let B = null;
 
-const ENGAGE_X = 300;      // 이보다 멀리 있는 적은 빠르게 다가온다 (화면 폭과 상관없이 난이도 유지)
-const APPROACH_FAST = 3;   // 멀리 있는 적의 이동 배율
-const APPROACH_EASE = 80;  // ENGAGE_X 앞의 이 거리 동안 3배에서 1배로 서서히 줄인다
-
-// 멀리 있는 적의 이동 배율. ENGAGE_X 에 가까워질수록 1배로 매끄럽게 줄어든다.
-// (예전에는 3배에서 1배로 한 번에 떨어져서 중간에 갑자기 느려지는 것처럼 보였다)
-function approachMult(x) {
-    if (x <= ENGAGE_X) return 1;
-    let u = Math.min(1, (x - ENGAGE_X) / APPROACH_EASE);
-    let s = u * u * (3 - 2 * u);            // smoothstep: 양 끝에서 변화가 부드럽다
-    return 1 + (APPROACH_FAST - 1) * s;
-}
+const ENGAGE_X = 300;      // 화면이 좁아도 적은 최소 이 거리 밖에서 나온다 (포격 지원도 이 안쪽에 떨어진다)
+const TARGET_MAX_X = 330;  // 이보다 먼 적은 포대·영웅이 노리지 않는다 (사거리 밖).
+                           // 적은 늘 같은 속도로 오므로, 화면이 넓어도 사거리 안에 머무는 시간은 좁은 화면과 같다
+const PREP_AUTO_SEC = 5;   // 자동 진행일 때 정비 시간 (이 동안 강화하고, 끝나면 다음 웨이브가 시작된다)
 const MAX_PARTICLES = 700;
 const LANE_HALF = 0.17;    // 마도 야포가 관통하는 줄의 폭 (깊이 기준, 앞뒤로)
 
 function initBattle() {
     B = {
-        phase: "prep", timer: 1.5, startRequested: false,
+        phase: "prep", timer: PREP_AUTO_SEC, startRequested: false,
         enemies: [], spawnQueue: [], spawnTimer: 0, spawnInterval: 0.8,
         packZ: 0.5, packLeft: 0,
         projectiles: [], particles: [], lines: [], texts: [],
@@ -63,8 +55,9 @@ function initBattle() {
 
 // ---------- 웨이브 준비 ----------
 function prepareWave() {
+    // 정비 시간: 수동이면 시작 버튼을 누를 때까지, 자동이면 PREP_AUTO_SEC 동안 기다린다
     B.phase = "prep";
-    B.timer = 1.6;
+    B.timer = PREP_AUTO_SEC;
     B.startRequested = false;
     B.enemies = [];
     B.projectiles = [];
@@ -242,8 +235,8 @@ function updateBattle(dt) {
     for (let k in B.heroAtkAnim) if (B.heroAtkAnim[k] > 0) B.heroAtkAnim[k] -= dt;
 
     if (B.phase == "prep") {
-        B.timer -= dt;
-        if (B.timer <= 0 && (S.settings.auto || B.startRequested)) {
+        if (S.settings.auto) B.timer -= dt;
+        if (B.startRequested || (S.settings.auto && B.timer <= 0)) {
             B.phase = "fight";
             if (typeof onWaveStart == "function") onWaveStart(S.wave);
         }
@@ -301,7 +294,7 @@ function updateEnemies(dt) {
         if (e.def.regen) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * e.def.regen * dt);
 
         if (e.x > e.stopX) {
-            let sp = e.speed * slow * approachMult(e.x);
+            let sp = e.speed * slow;                // 요새까지 늘 같은 속도로 다가온다
             e.x -= sp * dt;
             if (e.x < e.stopX) e.x = e.stopX;
             e.anim += dt * (e.def.air ? 5 : sp / 7);
@@ -368,6 +361,7 @@ function findTarget(px, pz, palt, range, airOK, groundOK) {
         if (e.hp <= 0) continue;
         if (e.def.air && !airOK) continue;
         if (!e.def.air && !groundOK) continue;
+        if (e.x > TARGET_MAX_X) continue;
         let c = enemyWorldCenter(e);
         if (worldDist2(c.x, c.z, c.alt, px, pz, palt) > r2) continue;
         if (e.x < bestX) { bestX = e.x; best = e; }
@@ -529,7 +523,7 @@ function findStrongest(px, pz, palt, range) {
     let r2 = range * range;
     for (let i = 0; i < B.enemies.length; i++) {
         let e = B.enemies[i];
-        if (e.hp <= 0) continue;
+        if (e.hp <= 0 || e.x > TARGET_MAX_X) continue;
         let c = enemyWorldCenter(e);
         if (worldDist2(c.x, c.z, c.alt, px, pz, palt) > r2) continue;
         let score = e.maxHp + (e.def.boss ? 1e12 : 0);
@@ -826,7 +820,10 @@ function useSkill(id) {
 // 적 무리의 중심 (없으면 요새 앞)
 function enemyCluster() {
     let sx = 0, sz = 0, n = 0;
-    for (let i = 0; i < B.enemies.length; i++) { sx += B.enemies[i].x; sz += B.enemies[i].z; n++; }
+    for (let i = 0; i < B.enemies.length; i++) {
+        if (B.enemies[i].x > TARGET_MAX_X) continue;
+        sx += B.enemies[i].x; sz += B.enemies[i].z; n++;
+    }
     if (n == 0) return { x: FORT_RIGHT + 90, z: 0.5 };
     return { x: sx / n, z: sz / n };
 }

@@ -61,7 +61,7 @@ function newSave() {
         fac: { wall: 1, engine: 1, factory: 0 },
         story: {},                       // 본 스토리 기록
         stats: { kills: 0, playSec: 0, fails: 0, bossKills: 0 },
-        settings: { auto: true, speed: 1, autoSkill: false, shake: true, collapsed: false, tab: "turret" },
+        settings: { auto: false, prepV: 1, speed: 1, autoSkill: false, shake: true, collapsed: false, tab: "turret" },
         lastSeen: Date.now(),
         lastWaveGoldPerSec: 0
     };
@@ -99,10 +99,16 @@ function mergeDefaults(target, def) {
     return target;
 }
 
+// 정비 시간이 생기기 전 세이브는 자동 진행이 기본으로 켜져 있었다. 한 번만 꺼 준다.
+function fixPrepSetting(obj) {
+    if (obj && obj.settings && obj.settings.prepV == undefined) { obj.settings.auto = false; obj.settings.prepV = 1; }
+    return obj;
+}
+
 function loadSaveData() {
     try {
         let text = localStorage.getItem(SAVE_KEY);
-        if (text) return fixHeroSlots(mergeDefaults(JSON.parse(text), newSave()));
+        if (text) return fixHeroSlots(mergeDefaults(fixPrepSetting(JSON.parse(text)), newSave()));
     } catch (e) { console.warn("세이브 읽기 실패", e); }
     return newSave();
 }
@@ -125,7 +131,7 @@ function newCampaign() {
         story: {},                 // 본 스토리 기록
         run: null,                 // 진행 중인 작전 { op, reserves, fails, state }
         stats: { clears: 0, fails: 0, playSec: 0 },
-        settings: { auto: true, speed: 1, autoSkill: false, shake: true, collapsed: false, tab: "turret" }
+        settings: { auto: false, prepV: 1, speed: 1, autoSkill: false, shake: true, collapsed: false, tab: "turret" }
     };
 }
 
@@ -133,7 +139,7 @@ function loadCampaign() {
     try {
         let text = localStorage.getItem(CAMP_KEY);
         if (text) {
-            let c = mergeDefaults(JSON.parse(text), newCampaign());
+            let c = mergeDefaults(fixPrepSetting(JSON.parse(text)), newCampaign());
             if (c.run && !findOperation(c.run.op)) c.run = null;
             if (c.run) {
                 c.run.state = fixHeroSlots(mergeDefaults(c.run.state, newSave()));
@@ -165,7 +171,7 @@ function importSaveCode(code) {
     else return null;
     try {
         let json = decodeURIComponent(escape(atob(code.substring(5))));
-        let data = JSON.parse(json);
+        let data = fixPrepSetting(JSON.parse(json));
         if (kind == "inf") data = fixHeroSlots(mergeDefaults(data, newSave()));
         else data = mergeDefaults(data, newCampaign());
         return { kind: kind, data: data };
