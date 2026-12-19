@@ -81,6 +81,14 @@ const ENEMIES = {
     razorbat:  { name: "칼날박쥐 떼",   hp: 13,   speed: 36, dps: 2,  armor: 0, gold: 2,  color: "#6a5aa0", air: true, tip: "빠른 비행 떼예요. 에테르 코일 연쇄가 잘 들어요" },
     hornet:    { name: "독침 말벌",     hp: 22,   speed: 24, dps: 4,  armor: 0, gold: 5,  color: "#f0b030", air: true, ranged: 115, sting: true, tip: "멀리서 독침을 쏘는 비행 적이에요. 개틀링으로 잡아요" },
     porter:    { name: "짐꾼 괴조",     hp: 44,   speed: 20, dps: 0,  armor: 0, gold: 6,  color: "#5a6989", air: true, carry: ["beast", 3], tip: "마수를 싣고 와서 요새 앞에 떨궈요. 날아오는 동안 격추하면 짐도 사라져요" },
+    // 정예 (무한 방어 100웨이브부터). hp·dps·gold는 정예끼리의 상대값이다. 실제 체력·공격력·금은
+    // 웨이브 체력 예산의 몫(ELITE_HP_SHARE)으로 정한다 → enemyScale() (battle.js)
+    //   guardAura: 반경 r 안의 다른 마물이 받는 피해를 cut 만큼 줄인다
+    //   burst:     원거리 공격을 한 번에 몇 발씩 쏘는지
+    rockChief:  { name: "바위트롤 족장", short: "족장",   hp: 600, speed: 9,  dps: 14, armor: 2, gold: 72, steel: 3, color: "#7c9c5c", elite: true, regen: 0.01, guardAura: { r: 36, cut: 0.3 }, tip: "곁에 있는 마물이 받는 피해를 30% 줄여요. 족장부터 쓰러뜨려요" },
+    swampHydra: { name: "늪 히드라",     short: "히드라", hp: 450, speed: 11, dps: 16, armor: 1, gold: 54, steel: 3, color: "#3f9a86", elite: true, ranged: 120, burst: 3, tip: "멀리 멈춰 서서 산성 침을 세 발씩 뱉어요. 사거리 긴 야포와 저격으로 잡아요" },
+    griffin:    { name: "그리폰",        short: "그리폰", hp: 400, speed: 24, dps: 12, armor: 1, gold: 48, steel: 3, color: "#e8d6a8", elite: true, air: true, charge: { dist: 60, mult: 2.5, hit: 5 }, tip: "빠르게 날아와 요새에 급강하해요. 개틀링과 코일로 미리 떨어뜨려요" },
+    ironRhino:  { name: "철갑 코뿔소",   short: "코뿔소", hp: 650, speed: 12, dps: 12, armor: 5, gold: 78, steel: 3, color: "#7a8496", elite: true, charge: { dist: 90, mult: 3, hit: 8 }, tip: "장갑이 두꺼워 개틀링이 잘 안 박혀요. 야포는 장갑을 무시해요" },
     queen:     { name: "와이번 왕",     hp: 1500, speed: 8,  dps: 28, armor: 2, gold: 260, steel: 25, color: "#8a3b2e", air: true, ranged: 150, boss: true }
 };
 
@@ -106,6 +114,21 @@ function waveHpMult(w)    { return (MODE == "camp" ? CAMP_HP_SCALE : ENEMY_HP_SC
 function waveDpsMult(w)   { return unitMult(w); }
 function waveGoldMult(w)  { return unitMult(w); }
 function waveArmorMult(w) { return unitMult(w); }
+
+// ---------- 정예 출현 (무한 방어만) ----------
+// 55웨이브에 한 번 미리 보여 주고, 100웨이브부터 매판 1마리, 500웨이브부터 2마리 (종류는 무작위)
+// 정예 한 마리는 웨이브 체력의 약 20%를 가져가고, 그만큼 잡몹 수를 줄인다 (웨이브가 더 세지지 않게)
+const ELITE_TYPES = ["rockChief", "swampHydra", "griffin", "ironRhino"];
+const ELITE_PREVIEW_WAVE = 55;
+const ELITE_START_WAVE = 100;
+const ELITE_TWO_WAVE = 500;
+const ELITE_HP_SHARE = 0.2;     // 기준 체력(ELITE_REF_HP)인 정예 한 마리가 가져가는 웨이브 체력 비율
+const ELITE_REF_HP = 500;
+function eliteCount(w) {
+    if (w >= ELITE_TWO_WAVE) return 2;
+    if (w >= ELITE_START_WAVE || w == ELITE_PREVIEW_WAVE) return 1;
+    return 0;
+}
 
 // 무한 방어의 마릿수 단계. 웨이브 COUNT_STAGE_WAVE 에서 단계 COUNT_STAGE_MAX 에 닿고 그 뒤로는 멈춘다.
 // 마릿수가 멈춘 뒤에는 개체 배율만 오른다. (캠페인은 작전이 정한 난이도를 그대로 단계로 쓴다)

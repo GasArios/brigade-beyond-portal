@@ -29,7 +29,7 @@ const LANE_HALF = 0.17;    // 마도 야포가 관통하는 줄의 폭 (깊이 �
 function initBattle() {
     B = {
         phase: "prep", timer: PREP_AUTO_SEC, startRequested: false,
-        enemies: [], spawnQueue: [], spawnTimer: 0, spawnInterval: 0.8,
+        enemies: [], auraSources: [], elites: [], spawnQueue: [], spawnTimer: 0, spawnInterval: 0.8,
         packZ: 0.5, packLeft: 0,
         projectiles: [], particles: [], lines: [], texts: [],
         fortHp: 1, fortMax: 1,
@@ -73,11 +73,21 @@ function prepareWave() {
     B.packLeft = 0;
     B.level = waveLevel();
     B.bossWave = isBossWave();
+    B.elites = [];                          // 이번 웨이브의 정예 (정비 시간에 미리 알려 준다)
+    let ne = (MODE == "camp") ? 0 : eliteCount(S.wave);
+    for (let k = 0; k < ne; k++) B.elites.push(ELITE_TYPES[randInt(0, ELITE_TYPES.length - 1)]);
     buildSpawnQueue(B.level, B.bossWave);
 }
 
 function buildSpawnQueue(w, boss) {
     let comp = waveComposition(MODE == "camp" ? w : countStage(w), boss);
+    // 정예가 가져가는 몫만큼 잡몹 수를 줄인다
+    let elites = B.elites || [];
+    if (elites.length > 0) {
+        let share = 0;
+        for (let k = 0; k < elites.length; k++) share += ELITE_HP_SHARE * ENEMIES[elites[k]].hp / ELITE_REF_HP;
+        for (let i = 0; i < comp.length; i++) if (comp[i][0] != "queen") comp[i][1] = Math.max(1, Math.round(comp[i][1] * (1 - share)));
+    }
     let total = 0;
     for (let i = 0; i < comp.length; i++) if (comp[i][0] != "queen") total += comp[i][1];
     // 너무 많으면 부대 단위로 묶는다
@@ -107,6 +117,11 @@ function buildSpawnQueue(w, boss) {
         let at = Math.floor(units.length * (0.45 + 0.1 * k));
         units.splice(at, 0, bosses[k]);
     }
+    // 정예는 앞쪽 1/3, 뒤쪽 2/3 지점에서 등장
+    for (let k = 0; k < elites.length; k++) {
+        let at = Math.floor(units.length * (k == 0 ? 0.3 : 0.65));
+        units.splice(at, 0, { type: elites[k], squad: 1 });
+    }
     B.spawnQueue = units;
     B.spawnInterval = clamp(24 / Math.max(1, units.length), 0.22, 1.1);
     B.spawnTimer = 0.3;
@@ -122,11 +137,14 @@ function nextSpawnZ() {
     return clamp(B.packZ + rand(-0.12, 0.12), 0.03, 0.97);
 }
 
-// 기본 체력. 무한 방어의 보스는 그 웨이브 일반 구성 체력의 BOSS_HP_SHARE 만큼을 가져간다
-// (마릿수 단계가 바뀌어도 보스 웨이브가 늘 일반 웨이브보다 같은 비율만큼 어렵게)
-function enemyBaseHp(def) {
-    if (def.boss && MODE != "camp") return BOSS_HP_SHARE * compositionHp(waveComposition(countStage(B.level), false));
-    return def.hp;
+// 무한 방어의 보스와 정예는 그 웨이브 일반 구성 체력의 몫을 체력으로 갖는다.
+// 돌려주는 값은 def.hp 에 곱하는 배율이고, 공격력(보스·정예)과 처치 금(정예)에도 같은 배율을 곱한다.
+// (마릿수 단계가 바뀌어도 보스·정예가 늘 웨이브의 같은 비율만큼 세게)
+function enemyScale(def) {
+    if (MODE == "camp" || !(def.boss || def.elite)) return 1;
+    let waveHp = compositionHp(waveComposition(countStage(B.level), false));
+    if (def.boss) return BOSS_HP_SHARE * waveHp / def.hp;
+    return ELITE_HP_SHARE * waveHp / ELITE_REF_HP;
 }
 
 function spawnEnemy(u) {
@@ -139,8 +157,9 @@ function spawnEnemy(u) {
         x: Math.min(Math.max(VIEW.w + 6, ENGAGE_X + 10), SPAWN_MAX_X) + rand(0, 20),
         bornT: B.waveTime,                  // 화면 안에서 나와도 0.4초 동안 서서히 나타난다
         z: 0.5, alt: 0,
-        maxHp: enemyBaseHp(def) * waveHpMult(w) * u.squad * ((def.boss && MODE == "camp") ? CAMP_BOSS_HP : 1),
-        dpsMult: (def.boss && MODE == "camp") ? CAMP_BOSS_DPS : enemyBaseHp(def) / def.hp,   // 무한 방어 보스는 공격력도 체력과 같은 비율로
+        maxHp: def.hp * enemyScale(def) * waveHpMult(w) * u.squad * ((def.boss && MODE == "camp") ? CAMP_BOSS_HP : 1),
+        dpsMult: (def.boss && MODE == "camp") ? CAMP_BOSS_DPS : enemyScale(def),   // 보스·정예는 공격력도 체력과 같은 비율로
+        goldMult: def.elite ? enemyScale(def) : 1,
         speed: def.speed * rand(0.9, 1.1),
         anim: rand(0, 2), flash: 0, flashCd: 0, slowT: 0, slowAmt: 0,
         atkT: rand(0, 1), healT: rand(0, 2),
@@ -156,6 +175,7 @@ function spawnEnemy(u) {
     } else {
         e.z = nextSpawnZ();
         e.stopX = FORT_RIGHT + 2 + rand(0, 10);
+        if (def.ranged) e.stopX = FORT_RIGHT + def.ranged * rand(0.75, 1.0);   // 늪 히드라: 멀리 멈춰 서서 쏜다
     }
     B.enemies.push(e);
     // 처음 보는 새 잡몹이면 한 번 알려 준다
@@ -319,6 +339,9 @@ function updateSpawning(dt) {
 
 function updateEnemies(dt) {
     const w = B.level;
+    // 피해 감소 오라를 가진 마물 (바위트롤 족장) 목록. dealDamage 가 본다
+    B.auraSources.length = 0;
+    for (let i = 0; i < B.enemies.length; i++) if (B.enemies[i].def.guardAura && B.enemies[i].hp > 0) B.auraSources.push(B.enemies[i]);
     const guard = fortDamageMult();         // 세레스의 결계: 요새가 받는 피해 감소 (스킬 중에는 0)
     for (let i = 0; i < B.enemies.length; i++) {
         let e = B.enemies[i];
@@ -364,7 +387,7 @@ function updateEnemies(dt) {
             // 엄니 돌격수: 요새 앞 일정 거리부터 돌진
             if (e.def.charge && !e.charged && e.x - e.stopX < e.def.charge.dist) {
                 sp *= e.def.charge.mult;
-                if (Math.random() < 0.5) {
+                if (!e.def.air && Math.random() < 0.5) {
                     let gx = projX(e.x + e.w, e.z), gy = projY(e.z, 0);
                     addParticle(gx, gy - 1, rand(5, 20), rand(-8, -2), 0.35, "#8a7860", 1, 0, "smoke");
                 }
@@ -396,16 +419,27 @@ function updateEnemies(dt) {
             if (e.def.ranged) {
                 e.atkT -= dt;
                 if (e.atkT <= 0) {
-                    e.atkT = e.def.boss ? 2.2 : 1.8;
-                    let c = enemyCenter(e);
-                    // 요새 옆면의 같은 깊이 지점을 노린다
-                    let tx = projX(FORT_X + FRONT_X1 - 3, e.z);
-                    let ty = projY(e.z, rand(10, FOUND_H + S.floors * FLOOR_H - 6));
-                    let sx0 = c.x - e.w / 2 + 2;
-                    let d = Math.hypot(tx - sx0, ty - c.y);
-                    let sp = e.def.boss ? 130 : (e.def.sting ? 210 : 160);
-                    B.projectiles.push({ kind: "fireball", sx: sx0, sy: c.y, vx: (tx - sx0) / d * sp, vy: (ty - c.y) / d * sp,
-                                         tx: tx, dmg: rawDps * e.atkT, big: !!e.def.boss, sting: !!e.def.sting, life: 4 });
+                    // 한 번에 burst 발씩 (늪 히드라는 3연사). 피해 합은 초당 피해 × 공격 간격
+                    e.atkT = e.def.boss ? 2.2 : (e.def.burst ? 2.4 : 1.8);
+                    e.shotsLeft = e.def.burst || 1;
+                    e.shotT = 0;
+                    e.shotDmg = rawDps * e.atkT / e.shotsLeft;
+                }
+                if (e.shotsLeft > 0) {
+                    e.shotT -= dt;
+                    if (e.shotT <= 0) {
+                        e.shotsLeft--;
+                        e.shotT = 0.18;
+                        let c = enemyCenter(e);
+                        // 요새 옆면의 같은 깊이 지점을 노린다
+                        let tx = projX(FORT_X + FRONT_X1 - 3, e.z);
+                        let ty = projY(e.z, rand(10, FOUND_H + S.floors * FLOOR_H - 6));
+                        let sx0 = c.x - e.w / 2 + 2;
+                        let d = Math.hypot(tx - sx0, ty - c.y);
+                        let sp = e.def.boss ? 130 : (e.def.sting ? 210 : 160);
+                        B.projectiles.push({ kind: "fireball", sx: sx0, sy: c.y, vx: (tx - sx0) / d * sp, vy: (ty - c.y) / d * sp,
+                                             tx: tx, dmg: e.shotDmg, big: !!e.def.boss, sting: !!e.def.sting, acid: !!e.def.burst, life: 4 });
+                    }
                 }
             } else {
                 B.fortHp -= dps * dt;
@@ -466,6 +500,13 @@ let ARC_HIT = false;
 function dealDamage(e, dmg, pierce, showText, color) {
     if (e.hp <= 0) return;
     let eff = pierce ? dmg : Math.max(dmg * 0.2, dmg - e.armor);
+    // 바위트롤 족장 곁의 마물: 받는 피해 감소
+    for (let k = 0; k < B.auraSources.length; k++) {
+        let src = B.auraSources[k];
+        if (src == e || src.hp <= 0) continue;
+        let a = src.def.guardAura;
+        if (Math.abs(src.x - e.x) < a.r && worldDist2(src.x, src.z, 0, e.x, e.z, 0) < a.r * a.r) { eff *= 1 - a.cut; break; }
+    }
     if (e.def.frontShell && !ARC_HIT) {
         eff = Math.max(dmg * 0.2, eff * e.def.frontShell);
         if (e.flashCd <= 0) {
@@ -485,7 +526,7 @@ function dealDamage(e, dmg, pierce, showText, color) {
 
 function killEnemy(e) {
     const w = B.level;
-    let gold = e.def.gold * waveGoldMult(w) * e.squad * (1 + B.goldBonus);
+    let gold = e.def.gold * waveGoldMult(w) * e.squad * (e.goldMult || 1) * (1 + B.goldBonus);
     S.gold += gold;
     B.goldThisWave += gold;
     S.stats.kills += e.squad;
@@ -495,6 +536,11 @@ function killEnemy(e) {
     for (let k = 0; k < 8; k++) addParticle(c.x, c.y, rand(-40, 40), rand(-60, -10), rand(0.3, 0.6), col, 1, 160, "debris", null, floorY);
     for (let k = 0; k < 4; k++) addParticle(c.x + rand(-4, 4), c.y + rand(-3, 3), rand(-8, 8), rand(-14, -4), rand(0.5, 0.9), "#6a5a6a", 2, 0, "smoke");
     addParticle(c.x, c.y - 4, rand(-10, 10), -40, 0.7, "#ffd23a", 1, 60, "spark");
+    if (e.def.elite) {
+        S.steel += e.def.steel;
+        B.shake = Math.max(B.shake, 2.5);
+        explosion(c.x, c.y, 14, 0);
+    }
     if (e.def.boss) {
         S.steel += e.def.steel;
         S.stats.bossKills++;

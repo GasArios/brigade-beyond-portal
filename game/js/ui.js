@@ -150,6 +150,8 @@ function updateHUD() {
     if (showStart) {
         EL["btn-start"].classList.remove("hidden");
         let label = waveWord() + " " + S.wave + (MODE == "camp" ? "/" + OP.rounds : "") + " 시작";
+        // 이번 웨이브에 나올 정예를 미리 알려 준다
+        if (B.elites && B.elites.length > 0) label += " · 정예 " + B.elites.map(function (t) { return ENEMIES[t].short; }).join("·");
         if (S.settings.auto) label = Math.max(1, Math.ceil(B.timer)) + "초 뒤 " + label;
         if (EL["btn-start"].textContent != label) EL["btn-start"].textContent = label;
     } else EL["btn-start"].classList.add("hidden");

@@ -855,6 +855,17 @@ function drawEnemyShadow(ctx, e) {
     ctx.fillStyle = "#241a14";
     ctx.fillRect(sx + 1, y, sw - 2, 1);
     ctx.fillRect(sx, y - 1, sw, 1);
+    // 바위트롤 족장: 피해 감소 오라가 닿는 범위를 땅에 점선 고리로 보여 준다
+    if (e.def.guardAura) {
+        let r = e.def.guardAura.r, cx = e.x + e.w / 2;
+        ctx.fillStyle = "rgba(255, 226, 140, 0.8)";
+        for (let k = 0; k < 40; k++) {
+            let a = k / 40 * Math.PI * 2 + (performance.now() / 1600);
+            let wz = e.z + Math.sin(a) * r / DEPTH_WORLD;
+            if (wz < 0 || wz > 1) continue;
+            ctx.fillRect(Math.round(projX(cx + Math.cos(a) * r, wz)), Math.round(projY(wz, 0)), 2, 1);
+        }
+    }
 }
 
 function drawEnemy(ctx, e, t) {
@@ -869,8 +880,8 @@ function drawEnemy(ctx, e, t) {
         return;
     }
     let frames = SPR.enemy[e.type];
-    // 정예는 걸음 한 주기 동안 네 자세를 재생한다.
-    const rate = e.def.boss || frames.length === 4 ? 2 : 1;
+    // 보스와 정예는 걸음 한 주기 동안 여러 자세를 재생한다.
+    const rate = e.def.boss || e.def.elite ? 2 : 1;
     let fi = Math.floor(e.anim * rate) % frames.length;
     let fr = frames[fi];
     let x = Math.round(projX(e.x, e.z)), y = Math.round(projY(e.z, e.alt) - fr.h);
@@ -928,6 +939,11 @@ function drawProjectiles(ctx, t, behindHeroes = false) {
             // 독침 말벌의 침
             ctx.fillStyle = "#2a2010"; ctx.fillRect(x, y, 3, 1);
             ctx.fillStyle = "#f0d040"; ctx.fillRect(x - 1, y, 1, 1);
+        } else if (p.kind == "fireball" && p.acid) {
+            // 늪 히드라의 산성 침
+            ctx.fillStyle = "#2f6b3a"; ctx.fillRect(x - 1, y - 1, 3, 3);
+            ctx.fillStyle = "#9ad14b"; ctx.fillRect(x, y - 1, 1, 2);
+            ctx.fillStyle = "#e2ffb0"; ctx.fillRect(x, y, 1, 1);
         } else if (p.kind == "fireball") {
             let big = p.big ? 2 : 1;
             ctx.fillStyle = "#c0392b"; ctx.fillRect(x - big, y - big, 2 * big + 1, 2 * big + 1);
