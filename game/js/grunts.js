@@ -1,6 +1,6 @@
 // 일반 마물 12종의 이동 동작. 한 글자가 한 도트이고 점은 투명한 칸이다.
 // 기존 다섯 종은 적 중심과 사거리에 사용하는 캔버스 크기를 그대로 쓴다.
-// 새 마물 일곱 종은 그림만 등록한다. 실제 등장은 data.js와 battle.js에서 정한다.
+// 마물의 등장 시점과 행동은 data.js와 battle.js에서 정한다.
 function buildGruntSprites() {
     const frames = {};
     const ink = "#1a1020";
@@ -31,114 +31,156 @@ function buildGruntSprites() {
     // 마수 무리
     sprite("beast", 19, 13, false,
         { p: "#775091", d: "#482d64", l: "#a67bc0", e: "#ff7251", h: "#f5dfb0" }, `
-        .....h
-        ...hh..p.p
-        ..pppplllll..p
-        .pepppppppppp
-        ppppppppdppp
-        .h.dppddddpp
-        ...dp....d.p
-        ..pp......pp`, `
-        .....h
-        ...hh..p.p
-        ..pppplllll
-        .peppppppppppp
-        ppppppppdpppp
-        .h.dppddddpp
-        ..dd.pp.dp.d
-        .....pp.pp`);
+        ......hh
+        ....hhh..p..p
+        ...ppppppllll...p
+        ..ppppplllllll.pp
+        .peepppppppppppp
+        ppppppppppppppp
+        ppddppppppddppp
+        .h.hdppdddddppp
+        ....pp.d...d.pp
+        ...pp..d..dd.ppp
+        ..pp...........p`, `
+        ......hh
+        ....hhh..p..p
+        ...ppppppllll
+        ..ppppplllllll..p
+        .peeppppppppppppp
+        pppppppppppppppp
+        ppddppppppddppp
+        .h.hdppdddddppp
+        ...dd.pp..dpp.d
+        ..dd..pp..pp..dd
+        .....pp..pp`);
 
     // 갑각 마수
     sprite("armored", 23, 15, false,
-        { m: "#94abbd", l: "#c8dbe0", s: "#52627a", b: "#665654", e: "#ffd052" }, `
-        ........llll
-        ......lllslll
-        .....lmmmsmmml
-        .b..bmmmmsmmmmm
-        .bbbbsmmmsmmmms
-        ..ebbbssssssss
-        .bbbbbbbbbbbbb
-        .....bb....bb
-        ....bb.....bb`, `
-        ........llll
-        ......lllslll
-        .....lmmmsmmml
-        .b..bmmmmsmmmmm
-        .bbbbsmmmsmmmms
-        ..ebbbssssssss
-        .bbbbbbbbbbbbb
-        ....bb.bb.bb.bb
-        ......bb....bb`);
+        { m: "#94abbd", l: "#c8dbe0", s: "#52627a", b: "#665654", e: "#ffd052", h: "#f5dfb0" }, `
+        ...........lllll
+        .........lllslllll
+        ........llmlslllsll
+        .......lmmmlsmmmsmml
+        h.....lmmmmsmmmmsmmm
+        hh..bbmmmmmsmmmmsmmms
+        .hhbbsmmmmmsmmmmsmmms
+        .bbbbbssmmmsmmmmsmmss
+        bbebbbbsssssssssssss
+        bbbbbbbbbbbbbbbbbbb
+        .bbbbbbbbbbbbbbbbb
+        .....bb..bb...bb.bb
+        ....bbb......bbb`, `
+        ...........lllll
+        .........lllslllll
+        ........llmlslllsll
+        .......lmmmlsmmmsmml
+        ......lmmmmsmmmmsmmm
+        h...bbmmmmmsmmmmsmmms
+        hhbbbsmmmmmsmmmmsmmms
+        .hhbbbssmmmsmmmmsmmss
+        bbebbbbsssssssssssss
+        bbbbbbbbbbbbbbbbbbb
+        .bbbbbbbbbbbbbbbbb
+        ....bb..bb..bb..bb
+        .......bbb.....bbb`);
 
     // 트롤
     sprite("troll", 20, 27, false,
-        { g: "#7c9c5c", d: "#506c41", e: "#ffd052", c: "#95613a", w: "#68402f" }, `
-        .....gggg
-        .cc.gggggg
-        ccc.gegggd
-        ccw.ggggddg
-        .ww..dddgggg
-        ..c...gggggg
-        ..c..gggggggg
-        ..c..ggdggggg
-        ..gggggdggggd
-        ..gggddggggdd
-        ..c..gggggddd
-        ..c..ddddddd
-        .....ccccccc
-        ....ccwwwwww
-        .....dd..gg
-        .....dd..gg
-        ....ddd..ggg`, `
-        .....gggg
-        ....gggggg
-        ....gegggd
-        ....ggggddg
-        .cc..dddgggg
-        ccc...gggggg
-        ccw..gggggggg
-        .ww..ggdggggg
-        ..c..ggdggggd
-        ..gggggdgggdd
-        ..gggddgggddd
-        ...c.ddddddd
-        ...c.ccccccc
-        ....ccwwwwww
-        .....dd..gg
-        .....dd.gg
-        ......ddgg`);
+        { g: "#7c9c5c", d: "#506c41", e: "#ffd052", c: "#95613a", w: "#68402f", l: "#9fb979", h: "#f5dfb0" }, `
+        ........ggggg
+        .......ggggggg
+        ..cc..gggggggg
+        .cccc.ddddgggg
+        ccccw.geegggddg
+        cccww.gggggddggg
+        .ccww.hgggggggggg
+        ..ww..hggddgllggg
+        ...c...dddgglllggg
+        ...c....ggggllgggd
+        ...c...ggggggggggd
+        ...c..gggggddggggd
+        ...ggggggggddggggd
+        ..ggggggggdddgggdd
+        ...ggggdddggdddddd
+        ...c..ggggggggddd
+        ...c..gggggggdddd
+        ...c..ddddddddddd
+        ......cccccccccc
+        .....cccwwwwwwcc
+        ......dddd..gggg
+        ......ddd...gggg
+        .....ddd....gggd
+        ....dddd....ggggd
+        ....dddd....ggggd`, `
+        ........ggggg
+        .......ggggggg
+        ......gggggggg
+        ......ddddgggg
+        ......geegggddg
+        ......gggggddggg
+        .ccc..hgggggggggg
+        ccccw.hggddgllggg
+        cccww..dddgglllggg
+        cccww...ggggllgggd
+        .wwww..ggggggggggd
+        ..ww..gggggddggggd
+        ...c..gggggddggggd
+        ...gggggggdddgggdd
+        ..ggggggddggdddddd
+        ...gggddggggggddd
+        ....c.gggggggdddd
+        ....c.ddddddddddd
+        ....c.cccccccccc
+        .....cccwwwwwwcc
+        ......dddd.gggg
+        .......ddd.gggg
+        ......gggg.dddd
+        .....gggg.ddddd
+        .....gggg`);
 
     // 정령 주술사
     sprite("shaman", 15, 22, false,
         { r: "#704373", d: "#482a51", b: "#f5dfb0", e: "#f35a45", a: "#df93fa" }, `
-        .......a
-        .a...rrr
-        aaa.rrrrr
-        .a..bbbrr
-        .d..eberr
-        .d..bbbrr
-        .d...drr
-        .d..rrrr
-        .brrrdrr
-        .d..rdrrr
-        .d..rdrrr
-        .d.rrdrrr
-        .d.rddddrr
-        .d..d..d`, `
-        .a.....a
-        aaa..rrr
-        .a..rrrrr
-        .d..bbbrr
-        .d..eberr
-        .d..bbbrr
-        .d...drr
-        .brrrrrr
-        .d..rdrr
-        .d..rdrr
-        .d..rdrrr
-        .d..rdrrrr
-        .d..rdddd
-        .....d..d`);
+        .........a
+        ........arr
+        ..a....rrrrr
+        .aaa..rrrrrr
+        aaaaa.rrrrrrr
+        .aaa.bbbbbrrr
+        ..a..bebebrrd
+        ..d..bbbbbrdd
+        ..d...bbbrdd
+        ..d...drrrd
+        ..d..rrrrrr
+        ..brrrdrrrr
+        ..d..rdrrrr
+        ..d..rdrrrd
+        ..d.rrdrrrdd
+        ..d.rrdrrrrd
+        ..drrrdrrrrrd
+        ..drddddddddd
+        ..d..d...d
+        ..d..d..dd`, `
+        .........a
+        ..a.....arr
+        .aaa...rrrrr
+        aaaaa.rrrrrr
+        .aaa..rrrrrrr
+        ..a..bbbbbrrr
+        ..d..bebebrrd
+        ..d..bbbbbrdd
+        ..d...bbbrdd
+        ..d...drrrd
+        ..brrrrrrrr
+        ..d..rdrrrr
+        ..d..rdrrrr
+        ..d..rdrrrrd
+        ..d..rdrrrdd
+        ..d.rrdrrrrd
+        ..d.rrdrrrrrd
+        ..d.rdddddddd
+        ..d...d...d
+        .....dd...d`);
 
     // 엄니 돌격수
     sprite("charger", 17, 11, false,
@@ -227,28 +269,38 @@ function buildGruntSprites() {
     // 와이번
     sprite("wyvern", 28, 18, true,
         { r: "#a54938", w: "#cf6946", d: "#722b30", b: "#efaa60", e: "#ffd052" }, `
-        .............w
-        ...........www
-        .....b....wwwwd
-        ...bb....wwwdd
-        ..rrrr..wwwdd
-        .rerrr.rrwd
-        rrrr.rrrrrdd......r
-        ......rbrrrrr....rr
-        .......rbbbrrrrrr
-        .........ddrr
-        .........d..d`, `
-        .
-        .
-        .....b
-        ...bb
-        ..rrrr
-        .rerrr.rrr........r
-        rrrr.rrrrrrrr....rr
-        ......rbwwwwwrrrr
-        .......rbbwwwwdd
-        .........ddwwwwd
-        .........d..dwww`);
+        .........b.......www
+        .......bb.....wwwwwww
+        ......bb.....wwwdddd
+        ....bbb.....wwwdddd
+        ...bbbr....wwwdddd
+        ..rrrrr....wwdddddd
+        .reerrrr..rwwdd
+        rrrrrrr..rrrwdd.........r
+        rrrr.rrr.rrrrrrrr......rrr
+        ......rrrbbrrrrrrrr....rr
+        .......rrbbbbrrrrrrrrrrr
+        .........rbbbbbbrrr
+        ...........rrbbrrr
+        ............dr.dr
+        ...........dd..d
+        ...............d`, `
+        .........b
+        .......bb
+        ......bb
+        ....bbb
+        ...bbbr
+        ..rrrrr.................r
+        .reerrrr................rr
+        rrrrrrr..rrrrrrrr......rrr
+        rrrr.rrr.rrrrrrrrrr...rr
+        ......rrrbbwwwrrrrrrrrr
+        .......rrbbbwwwwrrr
+        .........rbbbwwwwwdd
+        ...........rrdwwwwddd
+        ............d.ddwwwdd
+        ...........dd...ddwww
+        ..................dww`);
 
     // 칼날박쥐 떼
     sprite("razorbat", 15, 9, true,
