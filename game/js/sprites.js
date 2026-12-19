@@ -685,6 +685,7 @@ function loadHeroUnit(id) {
 
 function buildSprites() {
     SPR.enemy = buildGruntSprites();
+    Object.assign(SPR.enemy, buildEliteSprites());
     SPR.enemy.queen = [0, 1, 2, 3, 4, 5].map(f => makeFrame(drawQueen(f)));
     SPR.enemy.slimelet = SPR.enemy.slime.map(halfFrame);     // 작은 슬라임 = 산성 슬라임을 반으로 줄인 그림
     SPR.unit = {};
