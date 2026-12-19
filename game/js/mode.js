@@ -99,7 +99,11 @@ function startInfinite() {
     let fresh = (S.stats.playSec < 1 && S.wave == 1);
     let awaySec = (Date.now() - (S.lastSeen || Date.now())) / 1000;
     startGame();
-    if (fresh) banner("무한 방어", "teal", 2600, "끝없이 몰려오는 마물을 막으며 요새를 키우세요");
+    if (S.balanceReset) {
+        delete S.balanceReset;
+        banner("밸런스 개편", "teal", 4200, "새 성장 공식으로 처음부터 다시 시작해요 (예전 기록은 백업)");
+    }
+    else if (fresh) banner("무한 방어", "teal", 2600, "끝없이 몰려오는 마물을 막으며 요새를 키우세요");
     else if (awaySec >= 60) applyOffline(awaySec);
 }
 

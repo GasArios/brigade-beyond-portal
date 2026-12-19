@@ -288,7 +288,7 @@ function buyBtn(act, arg, label, cost) {
 
 function turretCost(type) {
     const T = TURRETS[type];
-    return { gold: Math.floor(T.costBase * Math.pow(T.costGrow, S.turretLv[type] - 1)) };
+    return { gold: upgradeCost(T.costBase, S.turretLv[type]) };
 }
 
 // f층 s번 자리(0 왼쪽, 1 오른쪽)에 있는 영웅. 없으면 null
@@ -389,7 +389,7 @@ function heroTabHtml() {
                  '<div class="info"><span class="name">???</span><div class="desc">' + when + "</div></div></div>";
             continue;
         }
-        let dmg = H.attack.damage * heroAttackMult(hs.lv) * Math.pow(waveHpMult(Math.max(1, B.level - 2)), 0.5);
+        let dmg = H.attack.damage * heroAttackMult(hs.lv);
         h += '<div class="card hero-card ' + id + '"><button class="portrait-thumb" data-act="hdetail" data-arg="' + id +
              '" aria-label="' + H.name + ' 상세 정보">' + heroImage(id, "thumb-art") + '</button>';
         h += '<div class="info"><span class="name">' + H.name + '</span><span class="lv">Lv' + hs.lv + "</span>";
@@ -404,11 +404,11 @@ function heroTabHtml() {
 function heroEffectText(id) {
     const H = HEROES[id];
     let hs = S.heroes[id];
-    if (id == "engineer") return "요새 초당 " + (H.repairPerLv * hs.lv * 100).toFixed(2) + "% 수리 · 같은 층 포대 연사 +" + Math.round((H.floorRate + H.floorRatePerLv * (hs.lv - 1)) * 100) + "%";
-    if (id == "gunner") return "같은 층 포대 피해 +" + Math.round((H.floorDmg + H.floorDmgPerLv * (hs.lv - 1)) * 100) + "% · 모든 포대 피해 +" + Math.round(H.allDmgPerLv * hs.lv * 100) + "%";
-    if (id == "quartermaster") return "얻는 금 +" + Math.round((H.goldBonus + H.goldBonusPerLv * (hs.lv - 1)) * 100) + "% · 스킬 재사용 시간 -" + Math.round(H.skillCdr * 100) + "%";
-    if (id == "marksman") return "가장 강한 적을 저격 (방어 무시) · 같은 층 포대 사거리 +" + Math.round((H.floorRange + H.floorRangePerLv * (hs.lv - 1)) * 100) + "%";
-    if (id == "warden") return "요새가 받는 피해 -" + Math.round(Math.min(H.fortGuardMax, H.fortGuard + H.fortGuardPerLv * (hs.lv - 1)) * 100) + "% · 마력 구체는 공중 적도 맞힘";
+    if (id == "engineer") return "요새 초당 " + (heroBuff(H.repairPerLv, H.repairPerLv, hs.lv, H.repairMax) * 100).toFixed(2) + "% 수리 · 같은 층 포대 연사 +" + Math.round(heroBuff(H.floorRate, H.floorRatePerLv, hs.lv, H.floorRateMax) * 100) + "%";
+    if (id == "gunner") return "같은 층 포대 피해 +" + Math.round(heroBuff(H.floorDmg, H.floorDmgPerLv, hs.lv, H.floorDmgMax) * 100) + "% · 모든 포대 피해 +" + Math.round(heroBuff(H.allDmgPerLv, H.allDmgPerLv, hs.lv, H.allDmgMax) * 100) + "%";
+    if (id == "quartermaster") return "얻는 금 +" + Math.round(heroBuff(H.goldBonus, H.goldBonusPerLv, hs.lv, H.goldBonusMax) * 100) + "% · 스킬 재사용 시간 -" + Math.round(H.skillCdr * 100) + "%";
+    if (id == "marksman") return "가장 강한 적을 저격 (방어 무시) · 같은 층 포대 사거리 +" + Math.round(heroBuff(H.floorRange, H.floorRangePerLv, hs.lv, H.floorRangeMax) * 100) + "%";
+    if (id == "warden") return "요새가 받는 피해 -" + Math.round(heroBuff(H.fortGuard, H.fortGuardPerLv, hs.lv, H.fortGuardMax) * 100) + "% · 마력 구체는 공중 적도 맞힘";
     return "독 플라스크: 범위 피해 + 2.5초 동안 " + Math.round(H.attack.slow * 100) + "% 둔화 · 공중 적도 맞힘";
 }
 

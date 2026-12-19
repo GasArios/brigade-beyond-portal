@@ -11,39 +11,50 @@
 
 // ---------- 포대 ----------
 // damage: 한 발 피해, rate: 초당 발사 수, range: 사거리(도트 단위)
-// unlockSteel: 해금에 드는 강철, costBase/costGrow: 강화 비용 = costBase × costGrow^(레벨-1)
+// unlockSteel: 해금에 드는 강철, costBase: 강화 비용의 기본값 (비용 = costBase × curve(레벨, UPGRADE_COST_SLOPE))
 const TURRETS = {
     gatling: {
         name: "룬 각인 개틀링", short: "개틀링",
         desc: "룬을 새긴 총탄을 빠르게 연사한다. 8발마다 룬 탄환이 3배 피해. 공중 공격 가능.",
         damage: 5, rate: 6.0, range: 215, air: true,
-        unlockSteel: 0, costBase: 12, costGrow: 1.17
+        unlockSteel: 0, costBase: 12
     },
     mortar: {
         name: "연금 박격포", short: "박격포",
         desc: "연금 폭약 곡사탄으로 몰려오는 지상 적에게 범위 피해를 준다.",
         damage: 30, rate: 0.55, range: 255, splash: 22, air: false,
-        unlockSteel: 20, costBase: 30, costGrow: 1.18
+        unlockSteel: 20, costBase: 30
     },
     fieldgun: {
         name: "마도 야포", short: "야포",
         desc: "에테르로 압축한 포탄이 일직선의 지상 적을 모두 관통한다. 방어력 무시.",
         damage: 75, rate: 0.32, range: 295, air: false, pierce: true,
-        unlockSteel: 60, costBase: 60, costGrow: 1.185
+        unlockSteel: 60, costBase: 60
     },
     coil: {
         name: "에테르 코일", short: "코일",
         desc: "마력 번개가 적 사이를 튀며 연쇄 공격한다. 5레벨마다 연쇄 +1. 공중 공격 가능.",
         damage: 15, rate: 1.1, range: 160, air: true, chain: 3,
-        unlockSteel: 100, costBase: 90, costGrow: 1.185
+        unlockSteel: 100, costBase: 90
     }
 };
 const TURRET_ORDER = ["gatling", "mortar", "fieldgun", "coil"];
 
-// 포대 레벨에 따른 피해 배율
-function turretLevelMult(lv) {
-    return (1 + 0.18 * (lv - 1)) * Math.pow(1.04, lv - 1);
+// ---------- 성장 곡선 (밸런스 수식 탭의 "산술 + 티끌 지수") ----------
+// 모든 연속 성장은 이 곡선 하나를 쓴다. x: 웨이브 또는 레벨, k: 기울기
+// 앞의 괄호가 산술 성장, 뒤의 TINY_GROWTH^(x-1)은 10만 웨이브가 지나서야 드러나는 아주 작은 지수다.
+const TINY_GROWTH = 1.00001;
+function curve(x, k) {
+    return (1 + k * (x - 1)) * Math.pow(TINY_GROWTH, x - 1);
 }
+
+// 강화 효과는 레벨마다 기본값의 10%씩, 비용은 레벨마다 기본 비용의 UPGRADE_COST_SLOPE 만큼씩 오른다
+const UPGRADE_SLOPE = 0.1;
+const UPGRADE_COST_SLOPE = 0.5;
+function upgradeCost(base, lv) { return Math.floor(base * curve(lv, UPGRADE_COST_SLOPE)); }
+
+// 포대 레벨에 따른 피해 배율
+function turretLevelMult(lv) { return curve(lv, UPGRADE_SLOPE); }
 
 // ---------- 마물 ----------
 // hp: 체력, speed: 이동 속도(도트/초), dps: 요새에 주는 초당 피해, armor: 받는 피해에서 빼는 값
@@ -85,11 +96,25 @@ const GRUNT_INTRO = [
     ["porter",   29,  1, 6]
 ];
 
-// 웨이브가 오를수록 강해지는 배율
-function waveHpMult(w)    { return Math.pow(1.22, w - 1); }
-function waveDpsMult(w)   { return Math.pow(1.10, w - 1); }
-function waveGoldMult(w)  { return Math.pow(1.12, w - 1); }
-function waveArmorMult(w) { return Math.pow(1.09, w - 1); }
+// 웨이브가 오를수록 강해지는 적 개체 배율. 체력·공격력·장갑·처치 금에 똑같이 곱해서
+// 장갑이 깎는 비율, 체력 1당 금 같은 비율이 웨이브가 지나도 변하지 않게 한다.
+const UNIT_SLOPE = 0.1;
+function unitMult(w)      { return curve(w, UNIT_SLOPE); }
+const ENEMY_HP_SCALE = 2;       // 적 체력만 따로 곱하는 난이도 배율 (최적 플레이 마진이 약 1.6~2.2가 되게)
+const CAMP_HP_SCALE = 2.75;     // 캠페인 작전용 (보스 작전에서 요새가 30% 안팎까지 몰리는 정도)
+function waveHpMult(w)    { return (MODE == "camp" ? CAMP_HP_SCALE : ENEMY_HP_SCALE) * unitMult(w); }
+function waveDpsMult(w)   { return unitMult(w); }
+function waveGoldMult(w)  { return unitMult(w); }
+function waveArmorMult(w) { return unitMult(w); }
+
+// 무한 방어의 마릿수 단계. 웨이브 COUNT_STAGE_WAVE 에서 단계 COUNT_STAGE_MAX 에 닿고 그 뒤로는 멈춘다.
+// 마릿수가 멈춘 뒤에는 개체 배율만 오른다. (캠페인은 작전이 정한 난이도를 그대로 단계로 쓴다)
+const COUNT_STAGE_MAX = 30;
+const BOSS_HP_SHARE = 0.25;     // 무한 방어 보스 체력 = 일반 웨이브 체력 × 0.25. 보스는 공중이라 맞힐 수 있는 포대가 적어서 이 정도가 국소 벽 ×1.3~1.5
+const COUNT_STAGE_WAVE = 60;
+function countStage(w) {
+    return Math.min(COUNT_STAGE_MAX, 1 + (COUNT_STAGE_MAX - 1) * (w - 1) / (COUNT_STAGE_WAVE - 1));
+}
 
 // 한 웨이브에 나오는 마물 구성. [종류, 마릿수] 목록을 돌려준다.
 // w: 난이도 단계 (무한 방어에서는 웨이브 번호, 캠페인에서는 작전이 정한 값), boss: 보스가 나오는지
@@ -148,8 +173,8 @@ const HEROES = {
         bio: "여단 공병대의 마도기술자. 증기와 에테르를 섞어 쓰는 데는 천재지만, 기계를 사람보다 좋아한다는 평을 듣는다. 이마의 고글은 잘 때도 안 벗는다고.",
         effect: "요새를 계속 수리한다. 배치된 층의 포대 연사 속도 증가.",
         attack: { damage: 7, rate: 1.2, range: 150, kind: "bolt" },
-        repairPerLv: 0.0025,      // 초당 최대 체력의 0.25% × 레벨
-        floorRate: 0.12, floorRatePerLv: 0.02,
+        repairPerLv: 0.0025, repairMax: 0.03,   // 초당 최대 체력의 0.25% × 레벨 (최대 3%)
+        floorRate: 0.12, floorRatePerLv: 0.02, floorRateMax: 0.6,
         colors: { hair: "#e0782e", hairDark: "#a64e1c", eye: "#e8a23a", outfit: "#6b4a2b", outfitDark: "#4a321d", accent: "#c9a227", trim: "#f1e6cf" },
         art: true
     },
@@ -159,7 +184,7 @@ const HEROES = {
         bio: "본국 명문 포병 가문 출신. 원칙과 탄도 계산을 사랑한다. 무뚝뚝해 보여도 부하들의 이름은 전부 외우고 있다.",
         effect: "배치된 층의 포대 피해 크게 증가. 모든 포대 피해 소폭 증가.",
         attack: { damage: 32, rate: 0.55, range: 270, kind: "rifle" },
-        floorDmg: 0.30, floorDmgPerLv: 0.04, allDmgPerLv: 0.02,
+        floorDmg: 0.30, floorDmgPerLv: 0.04, floorDmgMax: 1.0, allDmgPerLv: 0.02, allDmgMax: 0.5,
         colors: { hair: "#e4e7ef", hairDark: "#a7aec0", eye: "#d0413a", outfit: "#2c3b5e", outfitDark: "#1c2640", accent: "#c9a227", trim: "#e4e7ef" },
         art: true
     },
@@ -178,7 +203,7 @@ const HEROES = {
         bio: "여단의 금고와 창고를 쥔 보급장교. 마물 사체에서 나온 마정석 한 알까지 장부에 적는다. 동그란 안경 너머로 모든 예산 청구서를 의심한다.",
         effect: "처치와 웨이브 보상으로 얻는 금 증가. 스킬 재사용 시간 감소.",
         attack: { damage: 9, rate: 1.0, range: 170, kind: "pistol" },
-        goldBonus: 0.08, goldBonusPerLv: 0.02, skillCdr: 0.10,
+        goldBonus: 0.08, goldBonusPerLv: 0.02, goldBonusMax: 0.5, skillCdr: 0.10,
         colors: { hair: "#f08cb0", hairDark: "#b8507a", eye: "#3fae6a", outfit: "#6b6a3e", outfitDark: "#4a4a2a", accent: "#e8b84a", trim: "#c94a3a" },
         art: true
     },
@@ -188,7 +213,7 @@ const HEROES = {
         bio: "여단 정찰대의 유일한 대원. 말수가 적고, 조준경에 들어온 것은 놓치지 않는다. 혼자 숲에서 사흘을 버티고 돌아온 적도 있다.",
         effect: "사거리 안에서 가장 강한 적을 노려 방어를 무시하고 쏜다. 배치된 층의 포대 사거리 증가.",
         attack: { damage: 55, rate: 0.35, range: 340, kind: "snipe" },
-        floorRange: 0.10, floorRangePerLv: 0.01,
+        floorRange: 0.10, floorRangePerLv: 0.01, floorRangeMax: 0.4,
         colors: { hair: "#2f3a63", hairDark: "#1f2647", eye: "#5aa8e0", outfit: "#3e5d48", outfitDark: "#29402f", accent: "#e0aa4a", trim: "#6c9a72" },
         art: true
     },
@@ -207,9 +232,13 @@ const HERO_ORDER = ["engineer", "gunner", "alchemist", "quartermaster", "marksma
 const HERO_SLOTS_PER_FLOOR = 2;     // 층마다 영웅 자리 2개 (왼쪽, 오른쪽)
 
 function heroUpgradeCost(lv) {
-    return { gold: Math.floor(80 * Math.pow(1.28, lv - 1)), ether: Math.floor(15 * Math.pow(lv, 1.35)) };
+    return { gold: upgradeCost(80, lv), ether: Math.floor(15 * curve(lv, HERO_ETHER_SLOPE)) };
 }
-function heroAttackMult(lv) { return 1 + 0.3 * (lv - 1); }
+const HERO_ETHER_SLOPE = 0.25;
+function heroAttackMult(lv) { return curve(lv, UPGRADE_SLOPE); }
+
+// 레벨마다 오르는 영웅 % 버프. 포대 피해와 곱해지므로 상한을 둔다 (넘으면 영웅 자체 공격력만 오름)
+function heroBuff(base, perLv, lv, max) { return Math.min(max, base + perLv * (lv - 1)); }
 
 // ---------- 기지 시설 ----------
 const FACILITIES = {
@@ -217,12 +246,12 @@ const FACILITIES = {
     engine:  { name: "증기 엔진", desc: "에테르 생산 (꺼둔 동안에도)" },
     factory: { name: "공장",      desc: "강철 생산 (꺼둔 동안에도)", unlockWave: 16 }
 };
-function wallMaxHp(lv)        { return Math.floor(240 * Math.pow(1.21, lv - 1)); }
-function wallCost(lv)         { return { gold: Math.floor(40 * Math.pow(1.3, lv - 1)) }; }
+function wallMaxHp(lv)        { return Math.floor(240 * curve(lv, UPGRADE_SLOPE)); }
+function wallCost(lv)         { return { gold: upgradeCost(40, lv) }; }
 function engineEtherRate(lv)  { return 0.35 + 0.15 * (lv - 1); }               // 초당 에테르
-function engineCost(lv)       { return { gold: Math.floor(60 * Math.pow(1.36, lv - 1)) }; }
+function engineCost(lv)       { return { gold: upgradeCost(60, lv) }; }
 function factorySteelRate(lv) { return lv <= 0 ? 0 : (2 + 1.5 * (lv - 1)) / 60; } // 초당 강철
-function factoryCost(lv)      { return { gold: Math.floor(500 * Math.pow(1.42, lv)), steel: 15 + 10 * lv }; }
+function factoryCost(lv)      { return { gold: upgradeCost(500, lv + 1), steel: 15 + 10 * lv }; }
 
 // 층 증축 비용. FLOOR_COST[n] = n층으로 올리는 비용
 const FLOOR_COST = [null, null, { gold: 220, steel: 25 }, { gold: 2600, steel: 110 }];

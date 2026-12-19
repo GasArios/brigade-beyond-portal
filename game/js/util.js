@@ -48,9 +48,12 @@ function fmtTime(sec) {
 const SAVE_KEY = "brigade_save_v1";
 const ILLUST_KEY_PREFIX = "brigade_illust_";
 
+// 밸런스 판. 2 = 산술 성장 (v0.0.29부터). 예전 판의 레벨은 새 공식에서 너무 세서 이어 쓸 수 없다.
+const BALANCE_VERSION = 2;
+
 function newSave() {
     return {
-        version: 1,
+        version: 1, balance: BALANCE_VERSION,
         gold: 30, steel: 0, ether: 10,
         wave: 1, bestWave: 0,
         floors: 1,
@@ -105,10 +108,23 @@ function fixPrepSetting(obj) {
     return obj;
 }
 
+// 예전 밸런스 판의 무한 방어 세이브: 통째로 백업 키에 복사해 두고 새로 시작한다.
+// 설정, 본 스토리, 누적 통계는 이어 간다.
+function resetForNewBalance(old) {
+    if (old.balance >= BALANCE_VERSION) return old;
+    try { localStorage.setItem(SAVE_KEY + "_backup_b" + (old.balance || 1), JSON.stringify(old)); } catch (e) {}
+    let s = newSave();
+    if (old.settings) s.settings = old.settings;
+    if (old.story) s.story = old.story;
+    if (old.stats) s.stats = old.stats;
+    s.balanceReset = true;          // 시작할 때 한 번 알려 준다
+    return s;
+}
+
 function loadSaveData() {
     try {
         let text = localStorage.getItem(SAVE_KEY);
-        if (text) return fixHeroSlots(mergeDefaults(fixPrepSetting(JSON.parse(text)), newSave()));
+        if (text) return fixHeroSlots(mergeDefaults(resetForNewBalance(fixPrepSetting(JSON.parse(text))), newSave()));
     } catch (e) { console.warn("세이브 읽기 실패", e); }
     return newSave();
 }
@@ -141,6 +157,8 @@ function loadCampaign() {
         if (text) {
             let c = mergeDefaults(fixPrepSetting(JSON.parse(text)), newCampaign());
             if (c.run && !findOperation(c.run.op)) c.run = null;
+            // 예전 밸런스 판에서 하던 작전은 처음부터 다시 한다 (받은 별은 그대로)
+            if (c.run && !(c.run.state.balance >= BALANCE_VERSION)) c.run = null;
             if (c.run) {
                 c.run.state = fixHeroSlots(mergeDefaults(c.run.state, newSave()));
                 c.run.state.settings = c.settings;     // 설정은 캠페인 전체가 함께 쓴다

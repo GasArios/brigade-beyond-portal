@@ -77,7 +77,7 @@ function prepareWave() {
 }
 
 function buildSpawnQueue(w, boss) {
-    let comp = waveComposition(w, boss);
+    let comp = waveComposition(MODE == "camp" ? w : countStage(w), boss);
     let total = 0;
     for (let i = 0; i < comp.length; i++) if (comp[i][0] != "queen") total += comp[i][1];
     // 너무 많으면 부대 단위로 묶는다
@@ -122,6 +122,13 @@ function nextSpawnZ() {
     return clamp(B.packZ + rand(-0.12, 0.12), 0.03, 0.97);
 }
 
+// 기본 체력. 무한 방어의 보스는 그 웨이브 일반 구성 체력의 BOSS_HP_SHARE 만큼을 가져간다
+// (마릿수 단계가 바뀌어도 보스 웨이브가 늘 일반 웨이브보다 같은 비율만큼 어렵게)
+function enemyBaseHp(def) {
+    if (def.boss && MODE != "camp") return BOSS_HP_SHARE * compositionHp(waveComposition(countStage(B.level), false));
+    return def.hp;
+}
+
 function spawnEnemy(u) {
     const def = ENEMIES[u.type];
     const fr = SPR.enemy[u.type][0];
@@ -132,8 +139,8 @@ function spawnEnemy(u) {
         x: Math.min(Math.max(VIEW.w + 6, ENGAGE_X + 10), SPAWN_MAX_X) + rand(0, 20),
         bornT: B.waveTime,                  // 화면 안에서 나와도 0.4초 동안 서서히 나타난다
         z: 0.5, alt: 0,
-        maxHp: def.hp * waveHpMult(w) * u.squad * ((def.boss && MODE == "camp") ? CAMP_BOSS_HP : 1),
-        dpsMult: (def.boss && MODE == "camp") ? CAMP_BOSS_DPS : 1,
+        maxHp: enemyBaseHp(def) * waveHpMult(w) * u.squad * ((def.boss && MODE == "camp") ? CAMP_BOSS_HP : 1),
+        dpsMult: (def.boss && MODE == "camp") ? CAMP_BOSS_DPS : enemyBaseHp(def) / def.hp,   // 무한 방어 보스는 공격력도 체력과 같은 비율로
         speed: def.speed * rand(0.9, 1.1),
         anim: rand(0, 2), flash: 0, flashCd: 0, slowT: 0, slowAmt: 0,
         atkT: rand(0, 1), healT: rand(0, 2),
@@ -204,26 +211,29 @@ function computeBonuses() {
     let hs;
     if (heroDeployed("engineer")) {
         hs = S.heroes.engineer;
-        B.floorRate[hs.floor] += HEROES.engineer.floorRate + HEROES.engineer.floorRatePerLv * (hs.lv - 1);
+        const H = HEROES.engineer;
+        B.floorRate[hs.floor] += heroBuff(H.floorRate, H.floorRatePerLv, hs.lv, H.floorRateMax);
     }
     if (heroDeployed("gunner")) {
         hs = S.heroes.gunner;
-        B.floorDmg[hs.floor] += HEROES.gunner.floorDmg + HEROES.gunner.floorDmgPerLv * (hs.lv - 1);
-        B.allDmg += HEROES.gunner.allDmgPerLv * hs.lv;
+        const H = HEROES.gunner;
+        B.floorDmg[hs.floor] += heroBuff(H.floorDmg, H.floorDmgPerLv, hs.lv, H.floorDmgMax);
+        B.allDmg += heroBuff(H.allDmgPerLv, H.allDmgPerLv, hs.lv, H.allDmgMax);
     }
     if (heroDeployed("marksman")) {
         hs = S.heroes.marksman;
-        B.floorRange[hs.floor] += HEROES.marksman.floorRange + HEROES.marksman.floorRangePerLv * (hs.lv - 1);
+        const H = HEROES.marksman;
+        B.floorRange[hs.floor] += heroBuff(H.floorRange, H.floorRangePerLv, hs.lv, H.floorRangeMax);
     }
     if (heroDeployed("warden")) {
         const H = HEROES.warden;
         hs = S.heroes.warden;
-        B.fortGuard = Math.min(H.fortGuardMax, H.fortGuard + H.fortGuardPerLv * (hs.lv - 1));
+        B.fortGuard = heroBuff(H.fortGuard, H.fortGuardPerLv, hs.lv, H.fortGuardMax);
     }
     if (heroDeployed("quartermaster")) {
         const H = HEROES.quartermaster;
         hs = S.heroes.quartermaster;
-        B.goldBonus = H.goldBonus + H.goldBonusPerLv * (hs.lv - 1);
+        B.goldBonus = heroBuff(H.goldBonus, H.goldBonusPerLv, hs.lv, H.goldBonusMax);
         B.skillCdr = H.skillCdr;
     }
 }
@@ -636,7 +646,7 @@ function updateHeroes(dt) {
         let hs = S.heroes[id];
         const H = HEROES[id];
         if (id == "engineer") {
-            B.fortHp = Math.min(B.fortMax, B.fortHp + B.fortMax * H.repairPerLv * hs.lv * dt);
+            B.fortHp = Math.min(B.fortMax, B.fortHp + B.fortMax * heroBuff(H.repairPerLv, H.repairPerLv, hs.lv, H.repairMax) * dt);
         }
         B.heroCd[id] -= dt;
         if (B.heroCd[id] > 0) continue;
@@ -648,7 +658,7 @@ function updateHeroes(dt) {
         if (!target) continue;
         B.heroCd[id] = 1 / A.rate;
         B.heroAtkAnim[id] = 0.18;
-        let dmg = A.damage * heroAttackMult(hs.lv) * Math.pow(waveHpMult(Math.max(1, B.level - 2)), 0.5);
+        let dmg = A.damage * heroAttackMult(hs.lv);
         let c = enemyCenter(target);
         // 사거리와 표적 판정은 위의 기존 좌표를 유지하고, 그림만 공격 자세에 맞춘다.
         const { x: ox, y: oy } = heroCastPoint(id, p);
