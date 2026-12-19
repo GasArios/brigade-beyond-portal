@@ -487,56 +487,59 @@ function buildFortress(floors) {
 }
 
 // ---------- 포대 그리기 ----------
-// k는 외곽선, s~w는 흑철, b~h는 황동, c와 a는 에테르. 점은 투명.
+// 공통 강철, 개틀링 황동, 박격포 청동, 야포와 코일의 에테르 순서. 점은 투명.
 const GUN_COLORS = {
-    k: "#21192c", s: "#433f56", m: "#6c7189", l: "#a4aebd", w: "#dce1de",
-    b: "#894732", g: "#cb8043", h: "#f1be70", c: "#359b9f", a: "#82e0d6"
+    k: "#21192c", s: "#595974", m: "#8993ab", l: "#bdc9d6", w: "#eef3eb",
+    b: "#a46929", g: "#e3a52f", y: "#ffda59", h: "#fff19c",
+    r: "#944832", o: "#dc6734", t: "#ff9846", p: "#ffca84",
+    d: "#247585", c: "#2cc6bc", a: "#65f0da", e: "#c3fff5"
 };
 const GUN_BASE = [
-    ".hgggggg.",
-    "llmmmmmls",
+    ".wlllllm.",
+    "lmkkkkkls",
     "lmsssssms",
-    "lmskkksls",
-    "mssssssms",
-    "sssssssss",
-    "gghhhhhgg"
+    "wmskkksls",
+    "lmsssssms",
+    "sskkkkkss",
+    "mlllllllm"
 ];
-const GUN_HUB = [
-    ".kkk.",
-    "kllmk",
-    "kmhgk",
-    "ksbsk",
-    ".kkk."
-];
+// 축 덮개도 포신과 같은 계열로 칠해 축소 화면에서 종류를 구분한다.
+const GUN_HUB = {
+    gatling:  [".hhy.", "hyyyg", "yybgg", "gyggb", ".bbb."],
+    mortar:   [".ppt.", "pttto", "ttrto", "otoor", ".rrr."],
+    fieldgun: [".aac.", "acccd", "ccsdd", "dcccd", ".ddd."],
+    coil:     [".sss.", "sllms", "smggs", "ssbss", ".sss."]
+};
 // 위에서 아래로 읽는 포신 단면. 대각선에서는 한 칸 더 써서 폭을 유지한다.
 function gunSection(type, i, n, diagonal) {
-    // 포구에서 두 칸 뒤에 총열 고정띠를 둔다.
     if (type === "gatling") {
-        if (i === n - 2 || i === 3) return diagonal ? "hhggb" : "hggb";
-        return diagonal ? "wlksl" : "lksl";
+        if (i === 3) return diagonal ? "hyygb" : "hygb";
+        if (i === n - 2) return diagonal ? "hykgg" : "hykg";
+        return diagonal ? "wlksl" : "lmkl";
     }
-    if (i === n) return diagonal ? "lmms" : "lms";
-    if (i === n - 1) return diagonal ? "wlms" : "wls";
-    if (i === n - 3 || (n >= 10 && i === 4)) return diagonal ? "waac" : "aac";
+    // 야포는 포구와 약실의 청록 고리 사이로 가는 단일 포신을 드러낸다.
+    if (i === n) return diagonal ? "accdd" : "accd";
+    if (i === n - 1) return diagonal ? "eaacd" : "aacd";
+    if (i === 4 || i === 5) return diagonal ? "aacd" : "acd";
     return diagonal ? "lms" : "lm";
 }
 const GUN_MORTAR = [
-    "...hhg.",
-    "..gkkkg",
-    ".lmkkkg",
-    "wlmghgb",
-    "lmsbbb.",
-    "ghgbb..",
-    "ghgs...",
-    "bbb...."
+    "...ppt.",
+    "..tkkkt",
+    ".ptkkko",
+    "ptottoo",
+    "ttoorr.",
+    "ltor...",
+    "mmr....",
+    "ss....."
 ];
 const GUN_COIL = [
     "..aaa..",
-    ".awacc.",
-    "..acc..",
-    ".hhggb.",
+    ".aeeac.",
+    ".caacd.",
+    ".hgggb.",
     "...s...",
-    "ghhgggb",
+    "phgggob",
     "..sms.."
 ];
 // 매 프레임 도트를 다시 찍지 않고 사용한 각도와 반동 단계만 보관한다.
@@ -582,16 +585,23 @@ function gunSprite(type, angle, recoil, small) {
     } else if (type === "coil") {
         stamp(-3, small ? -8 : -10, GUN_COIL);
     }
-    stamp(-2, -2, GUN_HUB);
-    if (type === "gatling") stamp(0, 0, ["ac"]);
-    if (type === "mortar") stamp(-1, -1, ["hgg", "gbb", "bbb"]);
+    stamp(-2, -2, GUN_HUB[type]);
     const img = bToCanvas(bOutline(b, GUN_COLORS.k), false);
     GUN_CACHE.set(key, img);
     return img;
 }
 
-function drawTurret(ctx, type, px, py, angle, recoil) {
+function drawTurret(ctx, type, px, py, angle, recoil, t = 0) {
     ctx.drawImage(gunSprite(type, angle, recoil, false), px - 16, py - 16);
+    if (type === "coil") {
+        // 게임 시간 4초 주기. 캐시된 결정 위에만 밝은 청록색을 얹어 크기와 윤곽을 유지한다.
+        ctx.save();
+        ctx.globalAlpha *= 0.18 * (1 - Math.cos(t * Math.PI / 2));
+        ctx.fillStyle = "#e0fff9";
+        ctx.fillRect(px - 1, py - 10, 3, 1);
+        ctx.fillRect(px - 2, py - 9, 5, 2);
+        ctx.restore();
+    }
 }
 
 function turretIconUrl(type) {
@@ -600,7 +610,9 @@ function turretIconUrl(type) {
     // UI용은 야포 포신과 코일 기둥을 줄여 외곽선까지 넣는다.
     const x = type === "coil" ? 7 : type === "mortar" ? 6 : 5;
     const y = type === "coil" || type === "mortar" ? 9 : 8;
-    cv.getContext("2d").drawImage(gunSprite(type, -0.35, 0, true), x - 16, y - 16);
+    // 수평인 두 줄 총열과 위로 기울인 단일 포신을 작은 크기에서도 구별한다.
+    const angle = type === "gatling" ? 0 : -0.35;
+    cv.getContext("2d").drawImage(gunSprite(type, angle, 0, true), x - 16, y - 16);
     return cv.toDataURL();
 }
 
@@ -645,7 +657,7 @@ function drawScene(ctx, t) {
             }
             let p = turretPivot(f, s);
             let st = B.turretState[f][s];
-            drawTurret(ctx, type, p.x, p.y, st.angle, st.recoil);
+            drawTurret(ctx, type, p.x, p.y, st.angle, st.recoil, t);
         }
     }
 
