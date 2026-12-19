@@ -869,7 +869,9 @@ function drawEnemy(ctx, e, t) {
         return;
     }
     let frames = SPR.enemy[e.type];
-    let fi = Math.floor(e.anim * (e.def.boss ? 2 : 1)) % frames.length;
+    // 정예는 걸음 한 주기 동안 네 자세를 재생한다.
+    const rate = e.def.boss || frames.length === 4 ? 2 : 1;
+    let fi = Math.floor(e.anim * rate) % frames.length;
     let fr = frames[fi];
     let x = Math.round(projX(e.x, e.z)), y = Math.round(projY(e.z, e.alt) - fr.h);
     if (e.def.air) y += Math.round(Math.sin(t * 3 + e.id) * 1.5);

@@ -1,0 +1,163 @@
+{
+  "meta": {
+    "image": "brigade-elites-4f.png",
+    "width": 192,
+    "height": 144,
+    "layout": "frames in rows from top to bottom",
+    "cell": [
+      48,
+      36
+    ],
+    "unit": "px",
+    "facing": "left",
+    "loop": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "anchor": "bottom-center"
+  },
+  "sprites": {
+    "rockChief": {
+      "name": "바위트롤 족장",
+      "air": false,
+      "previewFrameMs": 330,
+      "origin": [
+        18,
+        33
+      ],
+      "rects": [
+        {
+          "x": 6,
+          "y": 3,
+          "w": 36,
+          "h": 33
+        },
+        {
+          "x": 6,
+          "y": 39,
+          "w": 36,
+          "h": 33
+        },
+        {
+          "x": 6,
+          "y": 75,
+          "w": 36,
+          "h": 33
+        },
+        {
+          "x": 6,
+          "y": 111,
+          "w": 36,
+          "h": 33
+        }
+      ]
+    },
+    "swampHydra": {
+      "name": "늪 히드라",
+      "air": false,
+      "previewFrameMs": 220,
+      "origin": [
+        22,
+        30
+      ],
+      "rects": [
+        {
+          "x": 50,
+          "y": 6,
+          "w": 44,
+          "h": 30
+        },
+        {
+          "x": 50,
+          "y": 42,
+          "w": 44,
+          "h": 30
+        },
+        {
+          "x": 50,
+          "y": 78,
+          "w": 44,
+          "h": 30
+        },
+        {
+          "x": 50,
+          "y": 114,
+          "w": 44,
+          "h": 30
+        }
+      ]
+    },
+    "griffin": {
+      "name": "그리폰",
+      "air": true,
+      "previewFrameMs": 130,
+      "origin": [
+        21,
+        30
+      ],
+      "rects": [
+        {
+          "x": 99,
+          "y": 6,
+          "w": 42,
+          "h": 30
+        },
+        {
+          "x": 99,
+          "y": 42,
+          "w": 42,
+          "h": 30
+        },
+        {
+          "x": 99,
+          "y": 78,
+          "w": 42,
+          "h": 30
+        },
+        {
+          "x": 99,
+          "y": 114,
+          "w": 42,
+          "h": 30
+        }
+      ]
+    },
+    "ironRhino": {
+      "name": "철갑 코뿔소",
+      "air": false,
+      "previewFrameMs": 180,
+      "origin": [
+        20,
+        24
+      ],
+      "rects": [
+        {
+          "x": 148,
+          "y": 12,
+          "w": 40,
+          "h": 24
+        },
+        {
+          "x": 148,
+          "y": 48,
+          "w": 40,
+          "h": 24
+        },
+        {
+          "x": 148,
+          "y": 84,
+          "w": 40,
+          "h": 24
+        },
+        {
+          "x": 148,
+          "y": 120,
+          "w": 40,
+          "h": 24
+        }
+      ]
+    }
+  }
+}
