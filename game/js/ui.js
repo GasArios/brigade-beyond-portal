@@ -20,7 +20,7 @@ function $(id) { return document.getElementById(id); }
 function initUI() {
     const ids = ["app", "field", "cv", "v-gold", "v-steel", "v-ether", "v-ether-rate", "wave-label", "fort-fill", "fort-text",
                  "enemy-left", "btn-speed", "btn-auto", "btn-panel", "bossbar", "boss-name", "boss-fill", "banner",
-                 "btn-start", "skills", "tab-body", "modal", "story", "toast", "file-input", "panel", "lock-note"];
+                 "btn-start", "skills", "tab-body", "modal", "story", "toast", "file-input", "panel", "lock-note", "bulk-pop"];
     for (let i = 0; i < ids.length; i++) EL[ids[i]] = $(ids[i]);
 
     $("ico-gold").src = SPR.icon.gold;
@@ -75,6 +75,9 @@ function initUI() {
         });
     }
     EL["tab-body"].addEventListener("click", onActionClick);
+    // ×10 강화 버튼: 누르면 10단계 강화, 정비창을 굴리면 따라간다
+    EL["bulk-pop"].addEventListener("click", function () { handleAction("bulk", EL["bulk-pop"]); });
+    EL["tab-body"].addEventListener("scroll", updateBulk);
     EL["modal"].addEventListener("click", function (ev) {
         if (ev.target == EL["modal"]) { if (!EL["modal"].classList.contains("modal-lock")) closeModal(); return; }
         onActionClick(ev);
@@ -106,6 +109,7 @@ function onActionClick(ev) {
 //  상단 정보 갱신 (초당 10번 정도)
 // ================================================================
 function updateHUD() {
+    updateBulk();
     EL["v-gold"].textContent = fmt(S.gold);
     EL["v-steel"].textContent = fmt(S.steel);
     EL["v-ether"].textContent = fmt(S.ether);
@@ -510,10 +514,11 @@ function handleAction(act, el) {
     }
     switch (act) {
     case "tup": {
-        if (pay(turretCost(arg))) { S.turretLv[arg]++; afterBuy(); }
+        if (buyLevel(act, arg)) { afterBuy(); noteRepeat(act, arg); }
         else toast("금이 부족해요");
         break;
     }
+    case "bulk": doBulk(); break;
     case "tunlock": {
         if (pay({ steel: TURRETS[arg].unlockSteel })) {
             S.turretLv[arg] = 1;
@@ -534,8 +539,7 @@ function handleAction(act, el) {
         break;
     }
     case "hup": {
-        let hs = S.heroes[arg];
-        if (pay(heroUpgradeCost(hs.lv))) { hs.lv++; afterBuy(); if (EL["modal"].getAttribute("data-hero") == arg) openHeroDetail(arg); }
+        if (buyLevel(act, arg)) { afterBuy(); if (EL["modal"].getAttribute("data-hero") == arg) openHeroDetail(arg); noteRepeat(act, arg); }
         else toast("금이나 에테르가 부족해요");
         break;
     }
@@ -567,9 +571,9 @@ function handleAction(act, el) {
     case "art-view": openArtwork(arg); break;
     case "illust": illustTarget = arg; EL["file-input"].value = ""; EL["file-input"].click(); break;
     case "illust-reset": storeIllust(arg, null); ILLUST[arg] = null; openHeroDetail(arg); refreshTab(true); break;
-    case "wall":    if (pay(wallCost(S.fac.wall))) { S.fac.wall++; B.fortMax = wallMaxHp(S.fac.wall); B.fortHp = Math.min(B.fortMax, B.fortHp + B.fortMax * 0.1); afterBuy(); } else toast("금이 부족해요"); break;
-    case "engine":  if (pay(engineCost(S.fac.engine))) { S.fac.engine++; afterBuy(); } else toast("금이 부족해요"); break;
-    case "factory": if (pay(factoryCost(S.fac.factory))) { S.fac.factory++; if (S.fac.factory == 1) toast("공장 건설 완료! 강철 생산 시작"); afterBuy(); } else toast("자원이 부족해요"); break;
+    case "wall":    if (buyLevel(act, arg)) { afterBuy(); noteRepeat(act, arg); } else toast("금이 부족해요"); break;
+    case "engine":  if (buyLevel(act, arg)) { afterBuy(); noteRepeat(act, arg); } else toast("금이 부족해요"); break;
+    case "factory": if (buyLevel(act, arg)) { if (S.fac.factory == 1) toast("공장 건설 완료! 강철 생산 시작"); afterBuy(); noteRepeat(act, arg); } else toast("자원이 부족해요"); break;
     case "floor": {
         if (S.floors < floorCap() && pay(floorCost(S.floors + 1))) {
             S.floors++;
@@ -621,6 +625,89 @@ function handleAction(act, el) {
 }
 
 function afterBuy() { refreshTab(true); updateHUD(); saveGame(); }
+
+// ================================================================
+//  강화 한 단계 (포대, 영웅, 성벽, 엔진, 공장)
+// ================================================================
+// ahead 단계 뒤의 강화 비용
+function levelCost(act, arg, ahead) {
+    if (act == "tup")    return { gold: upgradeCost(TURRETS[arg].costBase, S.turretLv[arg] + ahead) };
+    if (act == "hup")    return heroUpgradeCost(S.heroes[arg].lv + ahead);
+    if (act == "wall")   return wallCost(S.fac.wall + ahead);
+    if (act == "engine") return engineCost(S.fac.engine + ahead);
+    return factoryCost(S.fac.factory + ahead);
+}
+// 한 단계 강화. 돈이 모자라면 false
+function buyLevel(act, arg) {
+    if (!pay(levelCost(act, arg, 0))) return false;
+    if (act == "tup") S.turretLv[arg]++;
+    else if (act == "hup") S.heroes[arg].lv++;
+    else if (act == "wall") { S.fac.wall++; B.fortMax = wallMaxHp(S.fac.wall); B.fortHp = Math.min(B.fortMax, B.fortHp + B.fortMax * 0.1); }
+    else if (act == "engine") S.fac.engine++;
+    else S.fac.factory++;
+    return true;
+}
+
+// ================================================================
+//  ×10 강화: 같은 강화를 빠르게 5번 넘게 누르고, 10단계 값을 낼 수 있으면 그 버튼 옆에 뜬다
+// ================================================================
+const BULK_N = 10;
+const BULK_TAPS = 5;          // 이만큼 연속으로 누르면 뜬다
+const BULK_GAP_MS = 1500;     // 이 간격 안에 다시 누른 것만 연속으로 친다
+const BULK_SHOW_MS = 4000;    // 아무것도 안 누르면 이만큼 뒤에 사라진다
+let bulk = { act: "", arg: "", count: 0, lastT: 0, hideAt: 0, on: false };
+
+function bulkCost(act, arg) {
+    let sum = { gold: 0, steel: 0, ether: 0 };
+    for (let i = 0; i < BULK_N; i++) {
+        let c = levelCost(act, arg, i);
+        sum.gold += c.gold || 0; sum.steel += c.steel || 0; sum.ether += c.ether || 0;
+    }
+    return sum;
+}
+function noteRepeat(act, arg) {
+    let now = performance.now();
+    if (act == bulk.act && arg == bulk.arg && now - bulk.lastT < BULK_GAP_MS) bulk.count++;
+    else { bulk.act = act; bulk.arg = arg; bulk.count = 1; }
+    bulk.lastT = now;
+    if (bulk.count >= BULK_TAPS && canPay(bulkCost(act, arg))) { bulk.on = true; bulk.hideAt = now + BULK_SHOW_MS; }
+    updateBulk();
+}
+function doBulk() {
+    if (!bulk.on || B.phase == "fight" || !canPay(bulkCost(bulk.act, bulk.arg))) { hideBulk(); return; }
+    for (let i = 0; i < BULK_N; i++) buyLevel(bulk.act, bulk.arg);
+    toast("×" + BULK_N + " 강화!");
+    afterBuy();
+    if (bulk.act == "hup" && EL["modal"].getAttribute("data-hero") == bulk.arg) openHeroDetail(bulk.arg);
+    bulk.lastT = performance.now();
+    bulk.hideAt = bulk.lastT + BULK_SHOW_MS;
+    updateBulk();
+}
+function hideBulk() {
+    bulk.on = false; bulk.count = 0;
+    if (EL["bulk-pop"]) EL["bulk-pop"].classList.add("hidden");
+}
+// 보이는 동안 계속 불러서 위치와 비용을 맞춘다 (updateHUD에서 초당 10번)
+function updateBulk() {
+    if (!bulk.on) return;
+    let cost = bulkCost(bulk.act, bulk.arg);
+    if (performance.now() > bulk.hideAt || B.phase == "fight" || !canPay(cost)) { hideBulk(); return; }
+    // 같은 강화 버튼을 찾는다. 영웅 상세 창이 열려 있으면 그 안의 버튼 먼저
+    let sel = '[data-act="' + bulk.act + '"][data-arg="' + bulk.arg + '"]';
+    let btn = (!EL["modal"].classList.contains("hidden") && EL["modal"].querySelector(sel)) || EL["tab-body"].querySelector(sel);
+    if (!btn) { hideBulk(); return; }
+    let r = btn.getBoundingClientRect();
+    if (r.width == 0) { hideBulk(); return; }
+    let pop = EL["bulk-pop"];
+    let html = "×" + BULK_N + "<br>" + costHtml(cost);
+    if (pop.getAttribute("data-html") != html) { pop.innerHTML = html; pop.setAttribute("data-html", html); }
+    pop.classList.remove("hidden");
+    let pw = pop.offsetWidth, ph = pop.offsetHeight;
+    let x = r.left - pw - 6, y = r.top + (r.height - ph) / 2;
+    if (x < 4) { x = r.left + (r.width - pw) / 2; y = r.top - ph - 6; }   // 왼쪽에 자리가 없으면 위로
+    pop.style.left = Math.round(x) + "px";
+    pop.style.top = Math.round(Math.max(4, y)) + "px";
+}
 
 // ================================================================
 //  팝업

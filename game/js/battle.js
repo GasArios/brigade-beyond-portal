@@ -382,10 +382,13 @@ function updateEnemies(dt) {
             let gx = projX(e.x + e.w / 2, e.z), gy = projY(e.z, 0);
             addParticle(gx + rand(2, 8), gy - 1, rand(4, 14), rand(-10, -3), 0.4, "#9a8468", 1, 0, "smoke");
         }
-        if (e.x > e.stopX) {
+        // 멈출 곳. 멀리서 쏘는 적(와이번 왕, 늪 히드라 등)이 좁은 화면 밖에 서 있지 않게
+        // 몸 전체가 화면 안에 들어오는 곳까지 당겨 온다. 요새에 붙는 적은 그대로.
+        let stop = Math.max(FORT_RIGHT + 2, Math.min(e.stopX, VIEW.w - e.w - e.z * DEPTH_DX - 6));
+        if (e.x > stop) {
             let sp = e.speed * slow;                // 요새까지 늘 같은 속도로 다가온다
             // 엄니 돌격수: 요새 앞 일정 거리부터 돌진
-            if (e.def.charge && !e.charged && e.x - e.stopX < e.def.charge.dist) {
+            if (e.def.charge && !e.charged && e.x - stop < e.def.charge.dist) {
                 sp *= e.def.charge.mult;
                 if (!e.def.air && Math.random() < 0.5) {
                     let gx = projX(e.x + e.w, e.z), gy = projY(e.z, 0);
@@ -393,7 +396,7 @@ function updateEnemies(dt) {
                 }
             }
             e.x -= sp * dt;
-            if (e.x < e.stopX) e.x = e.stopX;
+            if (e.x < stop) e.x = stop;
             e.anim += dt * (e.def.air ? 5 : sp / 7);
         } else {
             // 공격
