@@ -78,8 +78,12 @@ function chimneyTop(i) {
     return { x: p.x, y: p.y - c[2] - 1 };
 }
 
-// 포대 거치대: 요새 옆면(기울어진 면)에 붙는다. 뒤쪽 칸일수록 오른쪽 위
+// 도트 요새는 포대 중심이 가로 10, 세로 15칸씩 떨어진다.
+// 그림을 불러오기 전에는 기존 절차식 성의 위치를 유지한다.
 function mountPos(floor, slot) {
+    if (fortArtReady()) {
+        return { x: FORT_X + FRONT_X1 + 4 + slot * 10, y: floorTop(floor) + 1 - slot * 15 };
+    }
     let z = SLOT_Z[slot];
     return { x: FORT_X + FRONT_X1 - 1 + Math.round(z * DEPTH_DX), y: floorTop(floor) + 11 - Math.round(z * DEPTH_H) };
 }
@@ -90,8 +94,9 @@ function turretPivot(floor, slot) {
 // 포대의 세계 좌표 (사거리 계산용)
 function turretWorld(floor, slot) {
     let z = SLOT_Z[slot];
-    let p = turretPivot(floor, slot);
-    return { x: FORT_X + FRONT_X1 + 3, z: z, alt: VIEW.ground - z * DEPTH_H - p.y };
+    // 사거리와 관통탄의 기준 높이는 옆면의 그림 좌표와 독립적이다.
+    const aimY = floorTop(floor) + 14 - Math.round(z * DEPTH_H);
+    return { x: FORT_X + FRONT_X1 + 3, z: z, alt: VIEW.ground - z * DEPTH_H - aimY };
 }
 // 영웅 그림(26×26)의 왼쪽 x 와 발 위치 y. 층마다 발코니 2개: slot 0 = 왼쪽, 1 = 오른쪽
 const HERO_X = [4, 30];

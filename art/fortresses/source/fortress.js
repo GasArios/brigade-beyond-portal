@@ -19,7 +19,6 @@ function paintFortress(ctx, id, levels, layer = 'all') {
  const I='#160f24',K='#25182c',S='#3b2841',V='#54425c',U='#79657a',H='#b19a99',W='#f6d6a4'
  const G=['#492334','#924331','#db7740','#ffb953','#ffed9f'],T=['#142136','#1c4357','#287178','#3ea497','#8cdebf'],R=['#491731','#902039','#cd3643','#f15c46','#ffac67'],M=['#272037','#4b425b','#736782','#a599a2','#dbcab5'],L=['#192341','#285081','#26929e','#44ebd9','#d9fff8'],F=['#431731','#ae3631','#f46b29','#ffbc43','#fff7b1']
  const N=['#19192e','#2b2f49','#485571','#7d8fa3','#bbc5c1'],B=['#352138','#75413f','#aa6353','#df9870','#f9d592']
- const floorColour=[null,T,M,N,B,B,N,T,N,B,N,T][style]
  function b(x,y,w,h,c){if(w<=0||h<=0||layer!==pass)return;ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
  const p=(x,y,c)=>b(x,y,1,1,c)
  function line(x,y,a,d,c,w=1){const n=Math.max(1,Math.abs(a-x),Math.abs(d-y));for(let j=0;j<=n;j++)b(x+(a-x)*j/n,y+(d-y)*j/n,w,w,c)}
@@ -71,61 +70,66 @@ function paintFortress(ctx, id, levels, layer = 'all') {
   if(h>20){bar(a,y-h+13,w,c);b(a+1,y-h+10,1,2,N[4])}
   slab(a-2,y-5,w+4,6,c)
  }
+ // 옆면은 앞쪽과 뒤쪽 포대의 높이 차에 맞춰 10칸마다 15칸씩 올라간다.
+ // 전면 기준 (0,0)은 요새 지붕 아래다. 정면·영웅석·지면 기준점은 유지한다.
  function platform(){
-  // The side steps up towards the far edge. Recessed panels sit behind the original mounts.
-  // The side wall is capped below the rim, including the top empty mount.
-  const cap = [null,B,M,T,N,N,N,VI,ICE,B,BLUE,T][style]
-  for(let j=0;j<12;j++){
-   const x=59+j,y=-12-j
-   b(x,y,1,25,I);b(x,y+1,1,17,cap[1]);b(x,y+1,1,1,cap[2])
-  }
-  for(let j=0;j<16;j++){
-   let h=Math.min(j*2,24),x=59+j
-   b(x,-h,1,g,I);b(x,2-h,1,g-5,j>11?N[0]:N[1])
-   for(let f=0;f<=levels;f++){
-    let y=30*f-h
-    b(x,y-1,1,4,I);b(x,y,1,1,floorColour[2])
-    if(f<levels){
-     b(x,y+6,1,17,j%6<1?I:floorColour[j===7||j===13?2:1])
-     b(x,y+7,1,1,floorColour[2])
-     if(j%5===0)b(x,y+3,1,23,K)
-    }
+  // 각 지붕의 색으로 옆벽의 그늘과 이음새만 물들인다.
+  const [shade,edge] = [
+   ['#19192e','#2b2f49'], ['#121e33','#213a52'], ['#211929','#403038'],
+   ['#161d2c','#29394b'], ['#221929','#402b3c'], ['#161932','#2c3459'],
+   ['#1c1a2a','#39303d'], ['#151a33','#27365c'], ['#17202c','#273a40'],
+   ['#141e2d','#243942'], ['#1b1929','#343044']
+  ][id]
+  const steel = [N, T, N, VI, M, ICE, B, BLUE, T, T, N][id]
+
+  // 차분한 철판 위에 층별 대각 지지대 한 줄만 남긴다.
+  for(let j=0;j<22;j++){
+   const x=59+j, rise=Math.min(24,Math.round(1.5*j)), y=-rise
+   b(x,y-1,1,g+1,I)
+   b(x,y,1,g-2,shade)
+   if(j===21)continue
+   for(let f=0;f<levels;f++){
+    const v=y+30*f
+    b(x,v,1,2,edge);p(x,v+3,I)
    }
-   b(x,g-h-9,1,7,N[0])
+   b(x,y+base,1,2,edge)
+   b(x,y+base+3,1,1,I)
+   b(x,y+g-4,1,2,edge)
   }
-  slab(65,-25,10,8,cap)
-  b(67,-23,6,1,cap[1]);b(68,-22,4,1,cap[0])
+  // 지붕 뒤쪽의 마감판.
+  for(let x=61;x<=77;x++){
+   const y=-13-Math.round((x-61)*.66)
+   b(x,y,1,17,I); b(x,y+1,1,14,edge);p(x,y+1,steel[2])
+  }
+  b(65,-25,16,8,I);b(66,-24,14,6,edge)
+  b(66,-24,13,1,steel[2]);b(67,-24,3,1,steel[3])
+  b(68,-22,10,3,shade)
+  for(let x=69;x<=77;x+=3){
+   b(x,-22,1,3,I);b(x-1,-22,1,2,edge)
+   p(x-1,-22,steel[2])
+  }
+  b(66,-19,13,1,shade)
   for(let i=0;i<levels;i++){
-   let y=30*i
-   let mat=style===1?B:style===2?M:style===3?T:N
-   tube(69,y-22,5,30,mat)
-   b(70,y-17,2,19,mat[1])
-   b(71,y-15,1,15,mat[3])
-   bar(68,y-5,7,mat)
-   line(62,y+25,71,y+8,I,3);line(62,y+25,71,y+8,mat[1],2);line(63,y+24,72,y+7,mat[2])
-   b(64,y+14,4,5,I);b(65,y+15,2,3,mat[2])
-   if(style===3) b(65,y+15,1,2,L[3])
+   const y=30*i
+   b(78,y-18,2,30,I);b(77,y-18,1,30,edge);b(76,y-16,1,20,N[2])
+   line(62,y+23,77,y+5,I,3);line(63,y+23,77,y+6,edge)
+   line(65,y+20,69,y+15,N[2])
+   p(67,y+18,steel[2])
   }
-  for(let i=0;i<levels;i++)for(const [x,off] of [[72,-13],[66,5]]){
-   const y=i*30+off
-   b(x-6,y-4,12,10,I)
-   if(style===4){
-    slab(x-6,y-5,13,12,N);b(x+5,y-1,1,5,R[2])
-   }else{
-    dot(x,y,6,I);dot(x,y,5,floorColour[2]);dot(x,y,4,K)
-   }
-   for(let k=0;k<4;k++){let w=9-k*2;b(x-Math.floor(w/2),y+5+k,w,1,I);b(x-Math.floor(w/2),y+5+k,1,1,floorColour[2])}
-   bar(x-7,y+3,14,style===2?M:style===4?B:G)
-   b(x-4,y-5,7,1,floorColour[3]);b(x-5,y-4,10,1,floorColour[1])
-   b(x-5,y-4,3,1,floorColour[3])
-   b(x-6,y-3,1,6,floorColour[2]);p(x-6,y-3,floorColour[4])
-   if(style===4){b(x-5,y-3,2,6,R[1]);b(x-5,y-3,1,3,R[3])}
-   if(style===3)b(x-1,y+7,2,2,L[3])
-   // Flush connector on an unoccupied mount.
-   b(x-4,y-3,9,6,N[0]);b(x-4,y-3,8,1,cap[2]);b(x-4,y-2,1,4,cap[1])
-   b(x-3,y-1,7,2,I)
-   b(x-1,y-2,3,4,cap[1]);b(x-1,y-1,3,2,cap[2]);p(x,y-1,cap[3])
-   p(x-3,y,cap[2]);p(x+3,y,cap[2])
+ }
+ function sockets(){
+  const trim = [G, T, G, VI, R, ICE, G, BLUE, G, T, B][id]
+  // 포대가 비어 있을 때만 보이는 접힌 연결구. 정면의 영웅석은 침범하지 않는다.
+  for(let i=0;i<levels;i++)for(const [x,v] of [[78,-11],[68,4]]){
+   const y=i*30+v, left=x===68?4:6
+   b(x-left,y-5,left+7,12,I)
+   b(x-4,y-4,10,9,N[0]);b(x-4,y-3,9,7,N[1])
+   b(x-4,y-3,8,1,N[2]);b(x-4,y-2,1,5,N[2])
+   b(x-3,y-1,7,3,I);b(x-1,y-2,3,5,N[0])
+   b(x-1,y-1,3,3,N[2]);b(x-1,y-1,2,1,N[3]);p(x,y,N[2])
+   p(x-3,y,N[2]);p(x+3,y,N[2])
+   b(x-left,y+5,left+7,2,N[1]);b(x-4,y+5,10,1,trim[2]);b(x-4,y+5,4,1,trim[3])
+   b(x-4,y+7,8,1,I);b(x-3,y+8,5,1,I)
   }
  }
  // Doors stay in shade so the eyes and silhouettes read at play size.
@@ -439,7 +443,7 @@ function paintFortress(ctx, id, levels, layer = 'all') {
   for(let x of [4,51])slab(x,base-2,16,6,red)
   for(let x of [7,16,54,63])riv(x,base+1,N)
   for(let i=0;i<7;i++){b(24+3*i,base+1,2,2,K);p(24+3*i,base+1,F[1])}
-  for(let k=0;k<7;k++){b(73+k,base+k*2,3,2,N[1]);b(73+k,base+k*2,1,2,N[3]);b(72+k,base+k*2,1,2,I)}
+  for(let k=0;k<7;k++){b(73+k,base-2*k,3,2,N[1]);b(73+k,base-2*k,1,2,N[2]);b(72+k,base-2*k,1,2,I)}
   // Foundry bridge and stacks
   if(levels===3)stack(33,-21,35,8,B,2)
   stack(19,-10,30+3*levels,12,red,levels===3?1:0)
@@ -767,6 +771,7 @@ function paintFortress(ctx, id, levels, layer = 'all') {
  }
  platform()
  ;[null,copper,stone,arcane,iron,post,lion,alchemy,moon,auto,hq,host][style]()
+ sockets()
  ctx.restore()
 }
 
