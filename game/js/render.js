@@ -33,7 +33,7 @@ const FORT_RIGHT = FORT_X + FRONT_X1 + MOUNT_W + 2;   // 마물이 멈추는 곳
 const CHIMNEYS = [[FRONT_X0 + 8, 0.5, 12], [FRONT_X0 + 34, 0.5, 9]];
 const FLAG_AT = [FRONT_X0 + 25, 0.82];
 
-let VIEW = { w: 320, h: 200, ground: 188, scale: 3 };
+let VIEW = { w: 320, h: 200, ground: 188, scale: 3, split: false };
 let bgCanvas = null;       // 배경 (크기가 바뀔 때만 다시 그림)
 let portalCanvas = null;
 let fortCanvas = null;     // 요새 (층 수가 바뀔 때만 다시 그림)
@@ -885,7 +885,8 @@ function drawEnemy(ctx, e, t) {
         ctx.fillRect(x + 2, y - 1, 1, 1); ctx.fillRect(x + fr.w - 3, y + 1, 1, 1);
     }
     // 체력바
-    if (e.hp < e.maxHp && !e.def.boss) {
+    const showHp = e.hp < e.maxHp && !e.def.boss;
+    if (showHp) {
         let bw = Math.max(8, Math.floor(fr.w * 0.7));
         let bx = x + Math.floor((fr.w - bw) / 2), by = y - 3;
         ctx.fillStyle = "#120c08"; ctx.fillRect(bx - 1, by - 1, bw + 2, 3);
@@ -894,7 +895,11 @@ function drawEnemy(ctx, e, t) {
     }
     // 부대 표시 ×N
     if (e.squad > 1) {
-        drawPixelText(ctx, "x" + shortNum(e.squad), x + fr.w / 2, y - 9, "#ffd23a");
+        // 분할 화면에서는 숫자의 채도를 낮추고 체력바가 없으면 빈 줄을 줄인다.
+        const compact = VIEW.split && !e.def.boss;
+        const labelY = y - (compact && !showHp ? 7 : 9);
+        const labelColor = compact ? (e.z > 0.5 ? "#bc9e70" : "#d9ba81") : "#ffd23a";
+        drawPixelText(ctx, "x" + shortNum(e.squad), x + fr.w / 2, labelY, labelColor);
     }
 }
 

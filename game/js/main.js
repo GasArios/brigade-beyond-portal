@@ -24,6 +24,7 @@ function resizeView() {
     // 전장은 정비창 뒤까지 화면 전체를 쓰고, 땅은 늘 맨 아래에 있다.
     // 세로 화면의 배율은 정비창이 덮지 않는 위 60%를 기준으로 잡아서, 전장 폭이 예전보다 좁아지지 않게 한다.
     let wide = window.matchMedia("(min-aspect-ratio: 7/5)").matches;
+    VIEW.split = !wide;
     let open = wide ? 1 : 1 - PANEL_ROW_FRAC;
     let scale = Math.max(1, Math.floor(ph * open / BASE_LOGICAL_H));
     let lw = Math.floor(pw / scale), lh = Math.floor(ph / scale);
