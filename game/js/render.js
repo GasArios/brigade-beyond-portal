@@ -487,69 +487,120 @@ function buildFortress(floors) {
 }
 
 // ---------- 포대 그리기 ----------
-// (px,py) = 회전 중심, angle = 조준 각도 (라디안, 0 = 오른쪽)
-function drawTurret(ctx, type, px, py, angle, t, recoil, mountX, mountY) {
-    // 거치대
-    if (mountX != undefined) {
-        ctx.fillStyle = "#33363f"; ctx.fillRect(mountX, mountY, MOUNT_W, 7);
-        ctx.fillStyle = "#c9a227"; ctx.fillRect(mountX, mountY, MOUNT_W, 1);
-        ctx.fillStyle = "#8d7019"; ctx.fillRect(mountX, mountY + 6, MOUNT_W, 1);
-        ctx.fillStyle = "#8b909d"; ctx.fillRect(mountX + 1, mountY + 3, 1, 1); ctx.fillRect(mountX + 7, mountY + 3, 1, 1);
+// k는 외곽선, s~w는 흑철, b~h는 황동, c와 a는 에테르. 점은 투명.
+const GUN_COLORS = {
+    k: "#21192c", s: "#433f56", m: "#6c7189", l: "#a4aebd", w: "#dce1de",
+    b: "#894732", g: "#cb8043", h: "#f1be70", c: "#359b9f", a: "#82e0d6"
+};
+const GUN_BASE = [
+    ".hgggggg.",
+    "llmmmmmls",
+    "lmsssssms",
+    "lmskkksls",
+    "mssssssms",
+    "sssssssss",
+    "gghhhhhgg"
+];
+const GUN_HUB = [
+    ".kkk.",
+    "kllmk",
+    "kmhgk",
+    "ksbsk",
+    ".kkk."
+];
+// 위에서 아래로 읽는 포신 단면. 대각선에서는 한 칸 더 써서 폭을 유지한다.
+function gunSection(type, i, n, diagonal) {
+    // 포구에서 두 칸 뒤에 총열 고정띠를 둔다.
+    if (type === "gatling") {
+        if (i === n - 2 || i === 3) return diagonal ? "hhggb" : "hggb";
+        return diagonal ? "wlksl" : "lksl";
     }
-    let ca = Math.cos(angle), sa = Math.sin(angle);
-    let r = recoil > 0 ? Math.ceil(recoil * 2) : 0;
-    function seg(len0, len1, color, thick) {
-        for (let d = len0; d <= len1; d++) {
-            let x = Math.round(px + ca * (d - r)), y = Math.round(py + sa * (d - r));
-            ctx.fillStyle = color;
-            ctx.fillRect(x - Math.floor(thick / 2), y - Math.floor(thick / 2), thick, thick);
-        }
-    }
-    if (type == "gatling") {
-        let nx = -sa, ny = ca;   // 총열 옆 방향
-        for (let k = -1; k <= 1; k++) {
-            for (let d = 2; d <= 9; d++) {
-                let x = Math.round(px + ca * (d - r) + nx * k), y = Math.round(py + sa * (d - r) + ny * k);
-                let spin = ((d + Math.floor(t * 30) + k) % 3 == 0);
-                ctx.fillStyle = spin ? "#d3dde6" : "#8b97a3";
-                ctx.fillRect(x, y, 1, 1);
+    if (i === n) return diagonal ? "lmms" : "lms";
+    if (i === n - 1) return diagonal ? "wlms" : "wls";
+    if (i === n - 3 || (n >= 10 && i === 4)) return diagonal ? "waac" : "aac";
+    return diagonal ? "lms" : "lm";
+}
+const GUN_MORTAR = [
+    "...hhg.",
+    "..gkkkg",
+    ".lmkkkg",
+    "wlmghgb",
+    "lmsbbb.",
+    "ghgbb..",
+    "ghgs...",
+    "bbb...."
+];
+const GUN_COIL = [
+    "..aaa..",
+    ".awacc.",
+    "..acc..",
+    ".hhggb.",
+    "...s...",
+    "ghhgggb",
+    "..sms.."
+];
+// 매 프레임 도트를 다시 찍지 않고 사용한 각도와 반동 단계만 보관한다.
+const GUN_CACHE = new Map();
+
+function gunSprite(type, angle, recoil, small) {
+    // 128등분이면 가장 긴 포신도 한 칸 이내에서 방향이 바뀐다.
+    const direct = type === "gatling" || type === "fieldgun";
+    const step = direct ? (Math.round(angle * 64 / Math.PI) & 127) : 0;
+    const kick = type === "coil" ? 0 : Math.max(0, Math.min(2, Math.ceil(recoil * 2)));
+    const key = type + "/" + step + "/" + kick + "/" + small;
+    if (GUN_CACHE.has(key)) return GUN_CACHE.get(key);
+    const b = makeBuf(33, 33);
+    function stamp(x, y, rows) {
+        for (let j = 0; j < rows.length; j++) {
+            for (let i = 0; i < rows[j].length; i++) {
+                const c = rows[j][i];
+                if (c !== ".") bSet(b, 16 + x + i, 16 + y + j, GUN_COLORS[c]);
             }
         }
-        ctx.fillStyle = "#c9a227"; ctx.fillRect(px - 2, py - 2, 4, 4);
-        ctx.fillStyle = (Math.floor(t * 4) % 2 == 0) ? "#4fd1c5" : "#2e9a8f"; ctx.fillRect(px - 1, py - 1, 2, 2);
-    } else if (type == "mortar") {
-        let a = -1.05;    // 박격포는 늘 높이 겨눈다
-        ca = Math.cos(a); sa = Math.sin(a);
-        seg(0, 6, "#5c4a32", 4);
-        seg(5, 6, "#8a6e44", 4);
-        ctx.fillStyle = "#6b5a3a"; ctx.fillRect(px - 3, py - 1, 7, 4);
-        ctx.fillStyle = "#c9a227"; ctx.fillRect(px - 3, py - 1, 7, 1);
-    } else if (type == "fieldgun") {
-        seg(0, 13, "#4a5560", 2);
-        seg(12, 13, "#2b3138", 3);
-        let ring1 = 4, ring2 = 9;
-        let glow = (Math.floor(t * 3) % 2 == 0) ? "#4fd1c5" : "#7fe6dc";
-        seg(ring1, ring1, glow, 3); seg(ring2, ring2, glow, 3);
-        ctx.fillStyle = "#5d6270"; ctx.fillRect(px - 3, py - 3, 6, 6);
-        ctx.fillStyle = "#c9a227"; ctx.fillRect(px - 3, py - 3, 6, 1);
-    } else if (type == "coil") {
-        ctx.fillStyle = "#8d7019"; ctx.fillRect(px - 3, py - 1, 7, 3);
-        ctx.fillStyle = "#c9a227"; ctx.fillRect(px - 2, py - 4, 5, 2); ctx.fillRect(px - 1, py - 7, 3, 2);
-        ctx.fillStyle = "#b87333"; ctx.fillRect(px - 2, py - 2, 5, 1); ctx.fillRect(px - 1, py - 5, 3, 1);
-        let pulse = 0.5 + 0.5 * Math.sin(t * 6);
-        ctx.fillStyle = pulse > 0.5 ? "#c8faf4" : "#4fd1c5";
-        ctx.fillRect(px - 1, py - 10, 3, 3);
-        ctx.fillStyle = "#4fd1c5";
-        if (pulse > 0.7) { ctx.fillRect(px - 2, py - 9, 1, 1); ctx.fillRect(px + 2, py - 10, 1, 1); }
     }
+    stamp(-4, -3, GUN_BASE);
+    if (direct) {
+        // 긴 축을 한 도트씩 훑어 비스듬히 쏠 때에도 총열 사이의 선을 유지한다.
+        const rad = step * Math.PI / 64;
+        const dx = Math.cos(rad), dy = Math.sin(rad);
+        const vertical = Math.abs(dy) > Math.abs(dx);
+        const axis = Math.max(Math.abs(dx), Math.abs(dy));
+        const length = (type === "fieldgun" && !small ? 13 : 9) - kick;
+        const n = Math.round(length * axis);
+        for (let i = 0; i <= n; i++) {
+            const x = Math.round(i * dx / axis), y = Math.round(i * dy / axis);
+            const section = gunSection(type, i, n, axis < 0.86);
+            for (let j = 0; j < section.length; j++) {
+                const offset = j - (section.length >> 1);
+                const bx = x - (vertical ? Math.sign(dy) * offset : 0);
+                const by = y + (vertical ? 0 : offset);
+                bSet(b, 16 + bx, 16 + by, GUN_COLORS[section[j]]);
+            }
+        }
+    } else if (type === "mortar") {
+        stamp(-1, -8 + kick, GUN_MORTAR);
+    } else if (type === "coil") {
+        stamp(-3, small ? -8 : -10, GUN_COIL);
+    }
+    stamp(-2, -2, GUN_HUB);
+    if (type === "gatling") stamp(0, 0, ["ac"]);
+    if (type === "mortar") stamp(-1, -1, ["hgg", "gbb", "bbb"]);
+    const img = bToCanvas(bOutline(b, GUN_COLORS.k), false);
+    GUN_CACHE.set(key, img);
+    return img;
 }
 
-// UI용 포대 아이콘 (작은 캔버스에 그려서 이미지로)
+function drawTurret(ctx, type, px, py, angle, recoil) {
+    ctx.drawImage(gunSprite(type, angle, recoil, false), px - 16, py - 16);
+}
+
 function turretIconUrl(type) {
-    let cv = document.createElement("canvas");
+    const cv = document.createElement("canvas");
     cv.width = 16; cv.height = 14;
-    let ctx = cv.getContext("2d");
-    drawTurret(ctx, type, 4, 8, -0.35, 0.1, 0, 0, 5);
+    // UI용은 야포 포신과 코일 기둥을 줄여 외곽선까지 넣는다.
+    const x = type === "coil" ? 7 : type === "mortar" ? 6 : 5;
+    const y = type === "coil" || type === "mortar" ? 9 : 8;
+    cv.getContext("2d").drawImage(gunSprite(type, -0.35, 0, true), x - 16, y - 16);
     return cv.toDataURL();
 }
 
@@ -586,15 +637,15 @@ function drawScene(ctx, t) {
     for (let f = 0; f < S.floors; f++) {
         for (let s = SLOTS_PER_FLOOR - 1; s >= 0; s--) {
             let type = S.slots[f][s];
-            let m = mountPos(f, s);
             if (!type) {
+                let m = mountPos(f, s);
                 ctx.fillStyle = "#25222f"; ctx.fillRect(m.x + 1, m.y + 1, 4, 5);
                 ctx.fillStyle = "#6e6884"; ctx.fillRect(m.x + 1, m.y + 1, 4, 1);
                 continue;
             }
             let p = turretPivot(f, s);
             let st = B.turretState[f][s];
-            drawTurret(ctx, type, p.x, p.y, st.angle, t + f + s, st.recoil, m.x, m.y);
+            drawTurret(ctx, type, p.x, p.y, st.angle, st.recoil);
         }
     }
 
